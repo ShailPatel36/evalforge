@@ -17,6 +17,8 @@ def _normalize(text: str) -> str:
 
 
 class ExactMatch(Evaluator):
+    """The answer must equal the expected output, character for character."""
+
     name = "exact_match"
 
     def evaluate(self, case: CaseIn, response: AdapterResponse) -> EvalOutcome:
@@ -52,6 +54,8 @@ class RegexParams(Params):
 
 
 class Regex(Evaluator):
+    """The answer must match a regular expression."""
+
     name = "regex"
     Params = RegexParams
 
@@ -76,6 +80,8 @@ class JsonSchemaParams(Params):
 
 
 class JsonSchema(Evaluator):
+    """The answer must be JSON that fits a schema."""
+
     name = "json_schema"
     Params = JsonSchemaParams
 
@@ -98,7 +104,7 @@ class TermsParams(Params):
 
 
 class RequiredTerms(Evaluator):
-    """Terms come from the settings plus the case's metadata.required_terms."""
+    """The answer must contain every term. Terms come from the settings plus the case's metadata.required_terms."""
 
     name = "required_terms"
     Params = TermsParams
@@ -185,7 +191,7 @@ class ForbiddenParams(Params):
 
 
 class ForbiddenTools(Evaluator):
-    """Tools come from the settings plus the case's metadata.forbidden_tools."""
+    """The app must not call these tools. They come from the settings plus the case's metadata.forbidden_tools."""
 
     name = "forbidden_tools"
     Params = ForbiddenParams

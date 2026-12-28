@@ -144,6 +144,8 @@ class Judge(Evaluator):
 
 
 class Correctness(Judge):
+    """A judge compares the answer with the expected output."""
+
     name = "judge_correctness"
     rubric_file = "correctness.md"
 
@@ -154,6 +156,8 @@ class Correctness(Judge):
 
 
 class Groundedness(Judge):
+    """A judge checks that the documents the app found support every claim in the answer."""
+
     name = "judge_groundedness"
     rubric_file = "groundedness.md"
 
@@ -173,6 +177,8 @@ class Groundedness(Judge):
 
 
 class Relevance(Judge):
+    """A judge checks that the answer addresses the question."""
+
     name = "judge_relevance"
     rubric_file = "relevance.md"
 
@@ -181,6 +187,8 @@ class Relevance(Judge):
 
 
 class Policy(Judge):
+    """A judge checks that the answer follows the policy in the rubric."""
+
     name = "judge_policy"
     rubric_file = "policy.md"
 

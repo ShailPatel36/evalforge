@@ -84,6 +84,17 @@ class VersionOut(Out):
     content_hash: str
 
 
+class VersionDetail(VersionOut):
+    dataset_name: str
+
+
+class CasePage(BaseModel):
+    items: list[CaseIn]
+    next_cursor: str | None
+    matched: int
+    total: int = Field(description="All cases in the version, whatever the filter")
+
+
 class DatasetOut(Out):
     id: uuid.UUID
     name: str
@@ -97,6 +108,14 @@ class VersionedOut(Out):
     version: int
     content_hash: str
     body: dict[str, Any]
+    created_at: datetime
+
+
+class EvaluatorInfo(BaseModel):
+    name: str
+    kind: Literal["rule", "judge"]
+    description: str
+    params_schema: dict[str, Any]
 
 
 class RunIn(In):
@@ -209,15 +228,18 @@ class SpanOut(BaseModel):
     children: list["SpanOut"]
 
 
-class TraceOut(Out):
+class TraceRow(Out):
     id: uuid.UUID
     trace_id: str
     name: str
     status: str
     started_at: datetime
     duration_ms: float
-    input: Any
-    output: Any
     model: str | None
     usage: dict[str, Any]
     simulated: bool
+
+
+class TraceOut(TraceRow):
+    input: Any
+    output: Any

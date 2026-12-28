@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Sequence
+from typing import Literal
 
 from redis import Redis
 from sqlalchemy import select
@@ -18,6 +19,13 @@ from evalforge.settings import Settings
 
 _DETERMINISTIC = {e.name: e for e in deterministic.ALL}
 _JUDGES = {e.name: e for e in judge.ALL}
+
+
+def catalogue() -> list[tuple[Literal["rule", "judge"], type[Evaluator]]]:
+    rules: list[tuple[Literal["rule", "judge"], type[Evaluator]]] = [
+        ("rule", e) for e in _DETERMINISTIC.values()
+    ]
+    return rules + [("judge", e) for e in _JUDGES.values()]
 
 
 def default_llm(settings: Settings, redis: Redis | None) -> LLMProvider:

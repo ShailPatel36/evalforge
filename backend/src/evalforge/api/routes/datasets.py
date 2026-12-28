@@ -2,11 +2,11 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, File, UploadFile
-from sqlalchemy import select
+from sqlalchemy import any_, func, literal, select
 
 from evalforge.api.deps import Db, Reader, Writer
 from evalforge.api.paging import Cursor, Limit, Page, paginate
-from evalforge.api.schemas import DatasetIn, DatasetOut, VersionIn, VersionOut
+from evalforge.api.schemas import CasePage, DatasetIn, DatasetOut, VersionDetail, VersionIn, VersionOut
 from evalforge.datasets.importer import CaseIn, Format, ImportPreview, parse_cases
 from evalforge.datasets.service import (
     add_case,
@@ -14,9 +14,10 @@ from evalforge.datasets.service import (
     create_dataset,
     create_version,
     publish_version,
+    to_case_in,
 )
 from evalforge.errors import InvalidInput
-from evalforge.models import Dataset, DatasetVersion
+from evalforge.models import Case, Dataset, DatasetVersion
 from evalforge.projects import get_owned
 
 router = APIRouter(tags=["datasets"])
@@ -67,6 +68,32 @@ def preview(
 def new_version(dataset_id: uuid.UUID, body: VersionIn, db: Db, project_id: Writer) -> VersionOut:
     get_owned(db, Dataset, dataset_id, project_id)
     return VersionOut.model_validate(create_version(db, dataset_id, body.split, body.cases))
+
+
+@router.get("/dataset-versions/{version_id}")
+def version_detail(version_id: uuid.UUID, db: Db, project_id: Reader) -> VersionDetail:
+    version = VersionOut.model_validate(get_owned(db, DatasetVersion, version_id, project_id))
+    return VersionDetail(**version.model_dump(), dataset_name=db.get_one(Dataset, version.dataset_id).name)
+
+
+@router.get("/dataset-versions/{version_id}/cases")
+def version_cases(
+    version_id: uuid.UUID,
+    db: Db,
+    project_id: Reader,
+    tag: str | None = None,
+    limit: Limit = 50,
+    cursor: Cursor = None,
+) -> CasePage:
+    version = get_owned(db, DatasetVersion, version_id, project_id)
+    query = select(Case).where(Case.version_id == version_id)
+    if tag:
+        query = query.where(literal(tag) == any_(Case.tags))
+    matched = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows, after = paginate(db, query, [(Case.case_id, str)], limit, cursor)
+    return CasePage(
+        items=[to_case_in(r) for r in rows], next_cursor=after, matched=matched, total=version.case_count
+    )
 
 
 @router.post("/dataset-versions/{version_id}/cases", status_code=201)

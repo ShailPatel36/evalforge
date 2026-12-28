@@ -38,6 +38,10 @@ REQUESTS = [
     ("GET", "/run-cases/{case}", None),
     ("GET", "/traces/{trace}", None),
     ("GET", "/comparisons?baseline={run}&candidate={run}", None),
+    ("GET", "/configs/{config}", None),
+    ("GET", "/gate-policies/{policy}", None),
+    ("GET", "/dataset-versions/{version}", None),
+    ("GET", "/dataset-versions/{version}/cases", None),
     ("POST", "/runs/{run}/cancel", None),
     ("POST", "/runs/{run}/gate", {"policy_id": "{policy}"}),
     ("POST", "/datasets/{dataset}/versions", {"split": "train", "cases": []}),
@@ -58,7 +62,8 @@ def test_other_project_gets_404(intruder, theirs):
 
 
 def test_lists_show_only_the_callers_rows(intruder, theirs):
-    assert ok(intruder.get("/datasets"))["items"] == []
+    for path in ("/datasets", "/configs", "/gate-policies", "/traces"):
+        assert ok(intruder.get(path))["items"] == [], path
 
 
 def test_project_header_cannot_switch_a_project_key(intruder, project):

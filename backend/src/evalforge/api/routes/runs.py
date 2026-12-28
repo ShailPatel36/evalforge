@@ -20,13 +20,11 @@ from evalforge.api.schemas import (
     RunDetail,
     RunIn,
     RunOut,
-    VersionedOut,
 )
 from evalforge.datasets.service import to_case_in
 from evalforge.errors import InvalidInput
-from evalforge.experiments import ConfigIn, save_config
-from evalforge.gates.policy import Check, GateDecision, PolicyIn
-from evalforge.gates.service import run_gate, save_policy
+from evalforge.gates.policy import Check, GateDecision
+from evalforge.gates.service import run_gate
 from evalforge.models import Case, EvaluationResult, EvaluatorVersion, GateResult, Run, RunCase
 from evalforge.projects import get_owned
 from evalforge.reports import ReportFormat, render_report
@@ -39,16 +37,6 @@ _MEDIA = {
     "csv": ("text/csv", "csv"),
     "markdown": ("text/markdown", "md"),
 }
-
-
-@router.post("/configs", status_code=201)
-def new_config(body: ConfigIn, db: Db, project_id: Writer) -> VersionedOut:
-    return VersionedOut.model_validate(save_config(db, project_id, body))
-
-
-@router.post("/gate-policies", status_code=201)
-def new_policy(body: PolicyIn, db: Db, project_id: Writer) -> VersionedOut:
-    return VersionedOut.model_validate(save_policy(db, project_id, body))
 
 
 @router.post("/runs", status_code=202)
