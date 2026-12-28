@@ -4,10 +4,13 @@ import { ProjectContext, SessionContext, useGet, useSession, useSignedIn } from 
 import { AppShell } from './components/AppShell'
 import { EmptyState, ErrorNotice, Loading, Missing } from './components/ui'
 import { CaseFormPage } from './pages/case-form'
+import { ConfigFormPage } from './pages/config-form'
+import { ConfigsPage } from './pages/configs'
 import { ComparePage } from './pages/compare'
 import { DatasetImportPage } from './pages/dataset-import'
 import { DatasetVersionPage } from './pages/dataset-version'
 import { DatasetsPage } from './pages/datasets'
+import { NewRunPage } from './pages/new-run'
 import { PoliciesPage } from './pages/policies'
 import { PolicyFormPage } from './pages/policy-form'
 import { ProjectsPage } from './pages/projects'
@@ -92,6 +95,7 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <Navigate replace to="runs" /> },
               { path: 'runs', element: <RunsPage /> },
+              { path: 'runs/new', element: <NewRunPage /> },
               { path: 'runs/:runId', element: <RunPage /> },
               { path: 'runs/:runId/cases/:runCaseId', element: <RunCasePage /> },
               { path: 'compare', element: <ComparePage /> },
@@ -101,6 +105,8 @@ export const routes: RouteObject[] = [
               { path: 'datasets/:datasetId/import', element: <DatasetImportPage /> },
               { path: 'datasets/versions/:versionId', element: <DatasetVersionPage /> },
               { path: 'datasets/versions/:versionId/cases/new', element: <CaseFormPage /> },
+              { path: 'configs', element: <ConfigsPage /> },
+              { path: 'configs/new', element: <ConfigFormPage /> },
               { path: 'policies', element: <PoliciesPage /> },
               { path: 'policies/new', element: <PolicyFormPage /> },
               { path: '*', element: <Missing what="Page" /> },

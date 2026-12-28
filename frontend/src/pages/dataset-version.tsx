@@ -113,6 +113,7 @@ export function DatasetVersionPage() {
           <div className="actions">
             {!published && version.case_count > 0 && <button type="button" className="primary" onClick={() => setPublishing(true)}>Publish</button>}
             {!published && <Link className="button" to={add}>Add case</Link>}
+            {published && <Link className="button primary" to={`/p/${project.id}/runs/new?dataset=${version.id}`}>Start a run</Link>}
             {published && <button type="button" disabled={clone.isPending} onClick={() => clone.mutate()}>Clone to a new draft</button>}
           </div>
         )}

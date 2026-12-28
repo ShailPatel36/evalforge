@@ -77,7 +77,9 @@ form { display: grid; gap: 1rem; }
 .page-form.narrow { max-width: 42rem; }
 .page-form.narrow > .field { max-width: none; }
 main > .field { max-width: 40rem; }
-.choices .check { align-items: start; }
+.choice { display: grid; gap: 0.5rem; }
+.choice > .field-grid { padding-left: 1.6rem; }
+.choice .check, .choices .check { align-items: start; }
 .case-input { font-weight: 400; overflow-wrap: anywhere; }
 .page-form > .field { max-width: 30rem; }
 fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 1rem 0 0; min-width: 0; display: grid; gap: 0.75rem; }

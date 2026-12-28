@@ -6,14 +6,14 @@ import { useApi, useGet, useProject } from '../api/queries'
 import { ErrorNotice, Field, Loading, Missing, PageHeading, fieldError, isMissing } from '../components/ui'
 import type { Policy } from '../lib/gate'
 import { evaluatorName } from '../lib/names'
+import { toNumber } from '../lib/numbers'
 import { NotAllowed } from './not-allowed'
 
-const number = (text: string) => (/^\d*\.?\d+$/.test(text.trim()) ? Number(text) : NaN)
 /** 0.95 as typed text, "95", without the noise of binary fractions. */
 const asPercent = (x: number) => String(Number((x * 100).toFixed(6)))
-const asRate = (text: string) => Number((number(text) / 100).toFixed(8))
+const asRate = (text: string) => Number((toNumber(text) / 100).toFixed(8))
 /** The gate takes 0.85, people write 85%. A value under 1% is most likely the first typed as the second. */
-const looksLikeRate = (text: string) => number(text) > 0 && number(text) < 1
+const looksLikeRate = (text: string) => toNumber(text) > 0 && toNumber(text) < 1
 
 function PercentField({ label, hint, value, error, kept, onChange, onKeep }: {
   label: string
@@ -24,7 +24,7 @@ function PercentField({ label, hint, value, error, kept, onChange, onKeep }: {
   onChange: (value: string) => void
   onKeep: () => void
 }) {
-  const meant = asPercent(number(value))
+  const meant = asPercent(toNumber(value))
   return (
     <div className="field">
       <Field label={`${label} (%)`} hint={hint} error={error}>
@@ -44,7 +44,7 @@ function PercentField({ label, hint, value, error, kept, onChange, onKeep }: {
 }
 
 const RANGE = 'Enter a number from 0 to 100.'
-const outside = (text: string) => !(number(text) >= 0 && number(text) <= 100)
+const outside = (text: string) => !(toNumber(text) >= 0 && toNumber(text) <= 100)
 
 function Form({ from, next, evaluators }: { from?: Schema<'VersionedOut'>; next?: number; evaluators: Schema<'EvaluatorInfo'>[] }) {
   const api = useApi()
@@ -72,8 +72,8 @@ function Form({ from, next, evaluators }: { from?: Schema<'VersionedOut'>; next?
       body: {
         name: name.trim(),
         min_pass_rate: Object.fromEntries(Object.entries(rates).filter(([, x]) => x.trim()).map(([n, x]) => [n, asRate(x)])),
-        max_regression_points: drop.trim() ? number(drop) : null,
-        max_p95_ratio: slower.trim() ? number(slower) : null,
+        max_regression_points: drop.trim() ? toNumber(drop) : null,
+        max_p95_ratio: slower.trim() ? toNumber(slower) : null,
         max_avg_cost_usd: cost.trim() || null,
         max_eval_error_rate: asRate(errors),
         min_coverage: asRate(coverage),
@@ -95,8 +95,8 @@ function Form({ from, next, evaluators }: { from?: Schema<'VersionedOut'>; next?
     coverage: outside(coverage) ? RANGE : undefined,
     errors: outside(errors) ? RANGE : undefined,
     drop: drop.trim() && outside(drop) ? RANGE : undefined,
-    slower: slower.trim() && !(number(slower) > 0) ? 'Enter a number above 0, such as 1.2.' : undefined,
-    cost: cost.trim() && Number.isNaN(number(cost)) ? 'Enter an amount in dollars, such as 0.002.' : undefined,
+    slower: slower.trim() && !(toNumber(slower) > 0) ? 'Enter a number above 0, such as 1.2.' : undefined,
+    cost: cost.trim() && Number.isNaN(toNumber(cost)) ? 'Enter an amount in dollars, such as 0.002.' : undefined,
     tag: tag.trim() ? undefined : 'Enter a tag.',
   }
   const wrongRates = Object.fromEntries(Object.entries(rates).filter(([, x]) => x.trim() && outside(x)).map(([n]) => [n, RANGE]))

@@ -48,9 +48,10 @@ export function fakeApi(replies: Record<string, Reply>) {
   }
 }
 
+/** Opens the whole app at an address. Without the usual pause after each key, long forms stay fast on a busy machine. */
 export function open(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const at = () => router.state.location.pathname + router.state.location.search
   const view = render(<App router={router} />)
-  return { ...view, router, at, user: userEvent.setup() }
+  return { ...view, router, at, user: userEvent.setup({ delay: null }) }
 }

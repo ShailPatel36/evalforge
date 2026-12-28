@@ -32,7 +32,7 @@ function Weakest({ evaluators }: { evaluators: Item['evaluators'] }) {
 }
 
 export function RunsPage() {
-  const { project } = useProject()
+  const { project, canWrite } = useProject()
   const [search, setSearch] = useSearchParams()
   const status = search.get('status') ?? ''
   const runs = useGetPages(
@@ -42,7 +42,9 @@ export function RunsPage() {
   )
   return (
     <>
-      <PageHeading title="Runs" />
+      <PageHeading title="Runs">
+        {canWrite && <Link className="button primary" to={`/p/${project.id}/runs/new`}>New run</Link>}
+      </PageHeading>
       <div className="filters">
         <Field label="Status">
           {(p) => (
