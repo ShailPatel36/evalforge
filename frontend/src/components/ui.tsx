@@ -58,6 +58,16 @@ export function fieldError(error: Error | null, field: string) {
   return error.details.find((d) => d.field === field)?.message
 }
 
+/** For an address that leads to nothing, or to something this key may not see. */
+export const Missing = ({ what }: { what: string }) => (
+  <>
+    <PageHeading title={`${what} not found`} />
+    <p>The address may be wrong, or your key may not have access to it.</p>
+  </>
+)
+export const isMissing = (error: Error | null) =>
+  error instanceof ApiError && (error.status === 404 || (error.status === 422 && error.details.some((d) => d.field?.endsWith('_id'))))
+
 /** Mount it to open it. The browser keeps the focus inside, and Escape closes it. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -72,6 +82,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       {children}
     </dialog>
   )
+}
+
+export function ShowMore({ list }: { list: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } }) {
+  if (!list.hasNextPage) return null
+  return <button type="button" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>Show more</button>
 }
 
 /** Wide tables scroll inside their own box, so the page never scrolls sideways. */

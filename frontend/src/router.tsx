@@ -2,8 +2,9 @@ import { Navigate, Outlet, useLocation, useParams, type RouteObject } from 'reac
 import { ApiError } from './api/client'
 import { ProjectContext, SessionContext, useGet, useSession, useSignedIn } from './api/queries'
 import { AppShell } from './components/AppShell'
-import { EmptyState, ErrorNotice, Loading, PageHeading } from './components/ui'
+import { EmptyState, ErrorNotice, Loading, Missing } from './components/ui'
 import { ProjectsPage } from './pages/projects'
+import { RunPage } from './pages/run'
 import { RunsPage } from './pages/runs'
 import { SignInPage } from './pages/sign-in'
 
@@ -25,14 +26,7 @@ function Home() {
   return <Navigate replace to={project ? `/p/${project.id}/runs` : '/projects'} />
 }
 
-function NotFound({ what }: { what: string }) {
-  return (
-    <AppShell>
-      <PageHeading title={`${what} not found`} />
-      <p>The address may be wrong, or your key may not have access to it.</p>
-    </AppShell>
-  )
-}
+const NotFound = ({ what }: { what: string }) => <AppShell><Missing what={what} /></AppShell>
 
 function ProjectLayout() {
   const { projectId = '' } = useParams()
@@ -87,6 +81,8 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <Navigate replace to="runs" /> },
               { path: 'runs', element: <RunsPage /> },
+              { path: 'runs/:runId', element: <RunPage /> },
+              { path: '*', element: <Missing what="Page" /> },
             ],
           },
           { path: '*', element: <NotFound what="Page" /> },

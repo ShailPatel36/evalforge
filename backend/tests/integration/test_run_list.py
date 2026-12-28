@@ -1,8 +1,9 @@
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, func, update
 
 from evalforge.adapters.base import AdapterError
 from evalforge.db import get_engine
+from evalforge.models import Run
 from tests.integration.test_api import app, client, execute, ok, setup_run, start  # noqa: F401
 from tests.integration.test_executor import App
 from tests.integration.test_isolation import POLICY
@@ -125,3 +126,13 @@ def test_gate_history_keeps_every_decision(client, body):  # noqa: F811
     history = ok(client.get(f"/runs/{run_id}/gate-results"))["items"]
     assert [g["id"] for g in history] == [second["id"], first["id"]]
     assert ok(client.get(f"/gate-results/{first['id']}")) == first
+
+
+def test_a_running_run_says_when_it_has_been_asked_to_stop(client, body, db):  # noqa: F811
+    run_id = ok(start(client, body), 202)["id"]
+    db.execute(update(Run).values(status="running", heartbeat_at=func.now()))
+    db.commit()
+    assert ok(client.get(f"/runs/{run_id}"))["cancel_requested"] is False
+    assert ok(client.post(f"/runs/{run_id}/cancel"))["cancel_requested"] is True
+    run = ok(client.get(f"/runs/{run_id}"))
+    assert (run["status"], run["cancel_requested"]) == ("running", True)

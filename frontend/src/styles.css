@@ -11,6 +11,8 @@
   --good: light-dark(#0a6b5c, #5fcdb6);
   --bad: light-dark(#ad3509, #ff9e78);
   --warn: light-dark(#7c5300, #e9bb58);
+  --mark-good: light-dark(#008268, #2fae96);
+  --mark-bad: light-dark(#c2410c, #e8794f);
   --hatch: light-dark(#dfe0ef, #38405a);
   --primary: light-dark(#1c2b36, #dbe6ee);
   --on-primary: light-dark(#ffffff, #18222b);
@@ -29,7 +31,7 @@ h3 { font-size: 1rem; font-weight: 650; }
 p { max-width: 70ch; }
 a { color: var(--link); text-underline-offset: 0.18em; }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 2px; }
-main:focus { outline: none; }
+main:focus, h2:focus { outline: none; }
 .quiet, .hint { color: var(--quiet); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: 1rem; top: -4rem; background: var(--surface); padding: 0.5rem 1rem; z-index: 2; }
@@ -104,11 +106,38 @@ tbody tr:hover { background: color-mix(in srgb, var(--ground) 55%, transparent);
 td button.plain { min-height: 1.5rem; padding-block: 0; }
 .number { text-align: right; white-space: nowrap; }
 
+section { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-top: 0.75rem; }
+.lines { list-style: none; padding: 0; }
+.strong { color: var(--ink); }
+.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.tag + .tag { margin: 0; }
+tr > .tags { display: table-cell; }
+tr > .tags .tag { display: inline-block; margin: 0 0.35rem 0.2rem 0; }
+pre { margin: 0; padding: 0.6rem 0.8rem; background: var(--ground); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; max-width: 100%; font-size: 0.9375rem; }
+details { display: grid; gap: 0.75rem; }
+summary { cursor: pointer; font-weight: 600; justify-self: start; padding: 0.25rem 0; }
+.progress { display: grid; gap: 0.35rem; font-weight: 600; }
+progress { width: 100%; height: 0.75rem; accent-color: var(--link); }
+
+/* Run facts: one plain strip, so the results table below stays the loudest thing on the page. */
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 1.5rem; padding: 1rem 0; border-block: 1px solid var(--line); }
+.facts dt { color: var(--quiet); font-size: 0.9375rem; }
+.facts dd { font-weight: 650; font-size: 1.0625rem; }
+
+.bar-cell { width: 18rem; min-width: 9rem; vertical-align: middle; }
+.bar { display: flex; gap: 2px; height: 0.8rem; }
+.bar span { min-width: 3px; border-radius: 1px; }
+.bar-pass { background: var(--mark-good); }
+.bar-fail { background: var(--mark-bad); }
+.bar-error { background: var(--warn); }
+.bar-missing { border: 1px dashed var(--edge); }
+
 @media (max-width: 40rem) {
   main { padding: 1rem; }
   .top { padding: 0 1rem; }
   .page-heading > .actions, .page-heading > button { margin-left: 0; }
   .filters .field { width: 100%; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   th, td { padding: 0.5rem 0.65rem; }
 }
 @media (prefers-reduced-motion: no-preference) {

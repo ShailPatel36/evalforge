@@ -131,6 +131,7 @@ class RunOut(Out):
     status: str
     stop_reason: str | None
     error: str | None
+    cancel_requested: bool
     limits: dict[str, Any]
     created_at: datetime
     started_at: datetime | None

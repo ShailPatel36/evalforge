@@ -1,4 +1,4 @@
-import { QueryCache, QueryClient, MutationCache, useQuery, type Query } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, useInfiniteQuery, useQuery, type Query } from '@tanstack/react-query'
 import { createContext, useContext, useMemo } from 'react'
 import { ApiError, createApi, type Options, type PathsWith, type Reply, type Schema } from './client'
 
@@ -76,4 +76,29 @@ export function createQueryClient() {
     defaultOptions: { queries: { retry: false, networkMode: 'always' }, mutations: { networkMode: 'always' } },
   })
   return client
+}
+
+type PathsWithPages = { [P in PathsWith<'get'>]: Reply<P, 'get'> extends { next_cursor: string | null } ? P : never }[PathsWith<'get'>]
+/** A list that grows with "Show more". `items` holds every page loaded so far; `first` has the counts. */
+export function useGetPages<P extends PathsWithPages>(
+  path: P,
+  options: Options<P, 'get'>,
+  { refresh, version }: { refresh?: (first: Reply<P, 'get'> | undefined) => number | false; version?: unknown } = {},
+) {
+  const api = useApi()
+  const project = useContext(ProjectContext)?.project.id ?? ''
+  const list = useInfiniteQuery({
+    queryKey: [project, path, options, 'pages', version],
+    queryFn: ({ pageParam }) =>
+      api.get(path, { ...options, query: { ...options.query, cursor: pageParam } } as Options<P, 'get'>),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => (last as { next_cursor: string | null }).next_cursor ?? undefined,
+    placeholderData: (previous, query) =>
+      // While a run moves on, keep the old rows up until the new ones arrive; not when the filters change.
+      JSON.stringify(query?.queryKey[2]) === JSON.stringify(options) ? previous : undefined,
+    refetchInterval: (query) => refresh?.(query.state.data?.pages[0]) ?? false,
+  })
+  const pages = list.data?.pages
+  type Item = Reply<P, 'get'> extends { items: (infer T)[] } ? T : never
+  return { ...list, first: pages?.[0], items: pages?.flatMap((p) => (p as unknown as { items: Item[] }).items) }
 }

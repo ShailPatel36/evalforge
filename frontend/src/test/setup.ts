@@ -9,6 +9,7 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event('close'))
 }
 window.scrollTo = () => {}
+HTMLElement.prototype.scrollIntoView = () => {}
 
 afterEach(() => {
   cleanup()

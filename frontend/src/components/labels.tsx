@@ -29,9 +29,10 @@ const STATUSES = {
   gate_fail: ['bad', 'Gate blocked'],
 } satisfies Record<string, [Tone, string]>
 export type Status = keyof typeof STATUSES
+export const statusText = (status: Status) => STATUSES[status][1]
 
-export function StatusLabel({ status }: { status: Status }) {
-  const [tone, text] = STATUSES[status]
+export function StatusLabel({ status, text = STATUSES[status][1] }: { status: Status; text?: string }) {
+  const [tone] = STATUSES[status]
   return (
     <span className={`status status-${tone}`}>
       <svg viewBox="0 0 12 12" aria-hidden="true" stroke="currentColor">{SHAPES[tone]}</svg>
@@ -46,4 +47,12 @@ export const SimulatedLabel = () => (
     Simulated
   </span>
 )
+
+/** The API calls a stopped run "failed". Here "Failed" is only ever said of an answer. */
+export const RUN_STATUSES: Record<string, Status> = {
+  queued: 'queued', running: 'running', completed: 'completed', failed: 'run_failed', cancelled: 'cancelled',
+}
+export const RunStatus = ({ status, cancelling }: { status: string; cancelling?: boolean }) =>
+  <StatusLabel status={cancelling && status === 'running' ? 'cancelling' : (RUN_STATUSES[status] ?? 'queued')} />
+
 export const ReadOnlyLabel = () => <span className="tag">Read-only</span>

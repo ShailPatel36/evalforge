@@ -1268,6 +1268,8 @@ export interface components {
         };
         /** RunDetail */
         RunDetail: {
+            /** Cancel Requested */
+            cancel_requested: boolean;
             /**
              * Config Id
              * Format: uuid
@@ -1406,6 +1408,8 @@ export interface components {
         };
         /** RunOut */
         RunOut: {
+            /** Cancel Requested */
+            cancel_requested: boolean;
             /**
              * Config Id
              * Format: uuid
