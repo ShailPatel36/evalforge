@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 import structlog
 from fastapi import APIRouter, Header, Response
 from redis import RedisError
-from sqlalchemy import func, select
+from sqlalchemy import any_, func, literal, select
 
 from evalforge.analysis.compare import Comparison, compare
 from evalforge.analysis.metrics import load_run_view, summarize
@@ -103,7 +103,7 @@ def cases(
     if status:
         query = query.where(RunCase.status == status)
     if tag:
-        query = query.where(Case.tags.any(tag))  # type: ignore[arg-type]
+        query = query.where(literal(tag) == any_(Case.tags))
     matched = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows, after = paginate(db, query, [(RunCase.case_id, str)], limit, cursor)
     ids = [r.id for r in rows]

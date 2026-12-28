@@ -1,0 +1,74 @@
+{
+  "ORD-1001": {
+    "status": "shipped",
+    "date": "4 January 2027",
+    "refund_eligible": false,
+    "reason": "it has not been delivered yet"
+  },
+  "ORD-1002": {
+    "status": "delivered",
+    "date": "20 December 2026",
+    "refund_eligible": true,
+    "reason": "it is within 30 days of delivery"
+  },
+  "ORD-1003": {
+    "status": "processing",
+    "date": null,
+    "refund_eligible": false,
+    "reason": "it has not been delivered yet"
+  },
+  "ORD-1004": {
+    "status": "delivered",
+    "date": "2 October 2026",
+    "refund_eligible": false,
+    "reason": "the 30 day return period has ended"
+  },
+  "ORD-1005": {
+    "status": "cancelled",
+    "date": null,
+    "refund_eligible": false,
+    "reason": "it was cancelled and never charged"
+  },
+  "ORD-1006": {
+    "status": "delivered",
+    "date": "18 December 2026",
+    "refund_eligible": false,
+    "reason": "opened bedding cannot be returned"
+  },
+  "ORD-1007": {
+    "status": "shipped",
+    "date": "6 January 2027",
+    "refund_eligible": false,
+    "reason": "it has not been delivered yet"
+  },
+  "ORD-1008": {
+    "status": "delivered",
+    "date": "22 December 2026",
+    "refund_eligible": true,
+    "reason": "it arrived damaged"
+  },
+  "ORD-1009": {
+    "status": "processing",
+    "date": null,
+    "refund_eligible": false,
+    "reason": "it has not been delivered yet"
+  },
+  "ORD-1010": {
+    "status": "delivered",
+    "date": "15 December 2026",
+    "refund_eligible": true,
+    "reason": "it is within 30 days of delivery"
+  },
+  "ORD-1011": {
+    "status": "shipped",
+    "date": "5 January 2027",
+    "refund_eligible": false,
+    "reason": "it has not been delivered yet"
+  },
+  "ORD-1012": {
+    "status": "delivered",
+    "date": "9 December 2026",
+    "refund_eligible": true,
+    "reason": "it is within 30 days of delivery"
+  }
+}
