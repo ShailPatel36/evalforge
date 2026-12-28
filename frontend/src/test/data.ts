@@ -159,3 +159,34 @@ export const trace = (more: Partial<Schema<'TraceDetail'>> = {}): Schema<'TraceD
   spans: [span('app call', 0, 490, { children: [span('search help articles', 0, 35), span('write answer', 35, 455)] })],
   ...more,
 })
+
+export const runItem = (id: string, more: Partial<Schema<'RunListItem'>> = {}): Schema<'RunListItem'> => ({
+  id,
+  status: 'completed',
+  stop_reason: null,
+  created_at: '2026-12-01T10:00:00Z',
+  finished_at: '2026-12-01T10:01:00Z',
+  dataset_version_id: 'v1',
+  dataset: { name: 'support', version: 1 },
+  config: { name: 'support-assistant', version: 2 },
+  progress: { total: 100, pending: 0, running: 0, succeeded: 100, app_failed: 0, skipped: 0 },
+  evaluators: { judge_correctness: { passed: 48, scored: 100 }, judge_groundedness: { passed: 65, scored: 100 }, forbidden_tools: { passed: 93, scored: 93 } },
+  gate: 'fail',
+  simulated: true,
+  ...more,
+})
+
+export const metricDelta = (name: string, more: Partial<Schema<'MetricDelta'>> = {}): Schema<'MetricDelta'> => ({
+  name, pairs: 100, baseline: 0.99, candidate: 0.48, delta: -0.51, ci_low: -0.6, ci_high: -0.41,
+  wins: 0, losses: 51, ties: 49, verdict: 'regressed', note: '', ...more,
+})
+
+export const regression = (id: string, more: Partial<Schema<'Regression'>> = {}): Schema<'Regression'> => ({
+  case_id: id, evaluator: 'judge_correctness', critical: false, drop: 1, rationale: `Worse in ${id}`,
+  baseline_run_case_id: `b-${id}`, candidate_run_case_id: `c-${id}`, baseline_trace_id: null, candidate_trace_id: null, ...more,
+})
+
+export const comparison = (more: Partial<Schema<'Comparison'>> = {}): Schema<'Comparison'> => ({
+  baseline_run_id: 'r0', candidate_run_id: 'r1', baseline_status: 'completed', paired_cases: 100, excluded: [],
+  metrics: [metricDelta('judge_correctness')], regressions: [], p95_ratio: 1.05, latency_pairs: 100, simulated: true, ...more,
+})

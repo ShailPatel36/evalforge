@@ -3,6 +3,7 @@ import { ApiError } from './api/client'
 import { ProjectContext, SessionContext, useGet, useSession, useSignedIn } from './api/queries'
 import { AppShell } from './components/AppShell'
 import { EmptyState, ErrorNotice, Loading, Missing } from './components/ui'
+import { ComparePage } from './pages/compare'
 import { ProjectsPage } from './pages/projects'
 import { RunPage } from './pages/run'
 import { RunCasePage } from './pages/run-case'
@@ -87,6 +88,7 @@ export const routes: RouteObject[] = [
               { path: 'runs', element: <RunsPage /> },
               { path: 'runs/:runId', element: <RunPage /> },
               { path: 'runs/:runId/cases/:runCaseId', element: <RunCasePage /> },
+              { path: 'compare', element: <ComparePage /> },
               { path: 'traces', element: <TracesPage /> },
               { path: 'traces/:traceId', element: <TracePage /> },
               { path: '*', element: <Missing what="Page" /> },

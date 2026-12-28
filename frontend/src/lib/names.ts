@@ -22,6 +22,12 @@ const STOP_REASONS: Record<string, string> = {
 }
 export const stopReason = (reason: string) => STOP_REASONS[reason] ?? `Reason: ${reason.replaceAll('_', ' ')}.`
 
+/** "app_failed in candidate" reads as "App failed in the candidate". */
+export function excludedReason(reason: string) {
+  const text = reason.replace(/^succeeded/, 'answered').replaceAll('_', ' ').replace(/ in (?=baseline|candidate)/, ' in the ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 const ERROR_KINDS: Record<string, string> = {
   timeout: 'timeout',
   rate_limited: 'rate limited',

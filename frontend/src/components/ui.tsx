@@ -101,5 +101,5 @@ export function ShowMore({ list }: { list: { hasNextPage: boolean; isFetchingNex
 
 /** Wide tables scroll inside their own box, so the page never scrolls sideways. */
 export function TableBox({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="table-box" role="region" aria-label={label} tabIndex={0}>{children}</div>
+  return <div className="table-box" role="group" aria-label={label} tabIndex={0}>{children}</div>
 }

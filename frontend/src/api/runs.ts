@@ -8,10 +8,14 @@ export const finished = (run: Run) => (run.progress.succeeded ?? 0) + (run.progr
 
 /** Asks again every two seconds until the run has ended. */
 export const useRun = (id: string) =>
-  useGet('/runs/{run_id}', { path: { run_id: id } }, { refresh: (query) => (isActive(query.state.data) ? REFRESH_MS : false) })
+  useGet('/runs/{run_id}', { path: { run_id: id } }, {
+    enabled: id !== '',
+    refresh: (query) => (isActive(query.state.data) ? REFRESH_MS : false),
+  })
 
 interface Provenance { dataset: { name: string; version: number; split: string }; config: { name: string; version: number } }
 export const provenance = (run: Run) => run.provenance as unknown as Provenance
+export const runName = (run: Run) => `${provenance(run).config.name} v${provenance(run).config.version}`
 
 /** One case of a run, asked again until it has been answered and scored. */
 export const useRunCase = (id: string) =>

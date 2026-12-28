@@ -23,6 +23,12 @@ export function points(delta: Maybe) {
   return `${shown > 0 ? '+' : ''}${shown} ${Math.abs(shown) === 1 ? 'point' : 'points'}`
 }
 
+/** Both ends of an interval between rates, in points. */
+export const range = (low: number, high: number) => [low, high].map((x) => Math.round(x * 1000) / 10 || 0).join(' to ')
+
+/** A ratio. 1.05 is 1.05 times as much. */
+export const times = (x: Maybe, what: string) => (known(x) ? `${Math.round(x * 100) / 100} times ${what}` : MISSING)
+
 export function ms(x: Maybe) {
   if (!known(x)) return MISSING
   if (x > 0 && x < 1) return 'under 1 ms'

@@ -246,7 +246,7 @@ function Cases({ run }: { run: Run }) {
 
 export function RunPage() {
   const { runId = '' } = useParams()
-  const { canWrite } = useProject()
+  const { project, canWrite } = useProject()
   const [cancelling, setCancelling] = useState(false)
   const loaded = useRun(runId)
   const run = loaded.data
@@ -260,9 +260,10 @@ export function RunPage() {
       <PageHeading title={`${config.name} v${config.version}`}>
         <RunStatus status={run.status} cancelling={run.cancel_requested} />
         {run.summary.simulated && <SimulatedLabel />}
-        {canWrite && isActive(run) && !run.cancel_requested && (
-          <div className="actions"><button type="button" onClick={() => setCancelling(true)}>Cancel run</button></div>
-        )}
+        <div className="actions">
+          {canWrite && isActive(run) && !run.cancel_requested && <button type="button" onClick={() => setCancelling(true)}>Cancel run</button>}
+          {!isActive(run) && <Link className="button" to={`/p/${project.id}/compare?candidate=${run.id}`} aria-label="Compare with another run">Compare</Link>}
+        </div>
       </PageHeading>
       <p className="quiet">
         Tested on <span className="strong">{`${dataset.name} v${dataset.version} (${dataset.split})`}</span>, started {when(run.created_at)}

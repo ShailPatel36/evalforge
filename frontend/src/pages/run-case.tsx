@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import type { Schema } from '../api/client'
 import { useGet, useProject } from '../api/queries'
-import { isActive, provenance, readFilters, useRun, useRunCase, useRunCases, type Run } from '../api/runs'
+import { isActive, readFilters, runName, useRun, useRunCase, useRunCases, type Run } from '../api/runs'
 import { SimulatedLabel, StatusLabel, type Status } from '../components/labels'
 import { PlainText, PlainValue } from '../components/PlainText'
 import { SpanTimeline } from '../components/SpanTimeline'
@@ -38,7 +38,7 @@ function CaseNav({ run, place }: { run: Run | undefined; place: ReturnType<typeo
   const query = search.size ? `?${search}` : ''
   const base = `/p/${project.id}/runs/${runId}`
   const { at, matched, previous, next, outside } = place
-  const name = run ? `${provenance(run).config.name} v${provenance(run).config.version}` : 'the run'
+  const name = run ? runName(run) : 'the run'
   return (
     <div className="case-nav">
       <Link to={base + query}>{`Back to ${name}`}</Link>

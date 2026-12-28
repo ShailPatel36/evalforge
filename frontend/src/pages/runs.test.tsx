@@ -1,24 +1,8 @@
 import { act, screen } from '@testing-library/react'
 import { vi } from 'vitest'
-import type { Schema } from '../api/client'
-import { KEY_SESSION, page } from '../test/data'
+import { KEY_SESSION, page, runItem as item } from '../test/data'
 import { fakeApi, open } from '../test/render'
 
-const item = (id: string, more: Partial<Schema<'RunListItem'>> = {}): Schema<'RunListItem'> => ({
-  id,
-  status: 'completed',
-  stop_reason: null,
-  created_at: '2026-12-01T10:00:00Z',
-  finished_at: '2026-12-01T10:01:00Z',
-  dataset_version_id: 'v1',
-  dataset: { name: 'support', version: 1 },
-  config: { name: 'support-assistant', version: 2 },
-  progress: { total: 100, pending: 0, running: 0, succeeded: 100, app_failed: 0, skipped: 0 },
-  evaluators: { judge_correctness: { passed: 48, scored: 100 }, judge_groundedness: { passed: 65, scored: 100 }, forbidden_tools: { passed: 93, scored: 93 } },
-  gate: 'fail',
-  simulated: true,
-  ...more,
-})
 const setup = (runs: unknown) => fakeApi({ 'GET /session': KEY_SESSION, 'GET /runs': runs })
 
 test('no runs yet: explains how to start one', async () => {
