@@ -1,5 +1,6 @@
 """`python -m evalforge.api.app` serves the API on port 8020."""
 
+import os
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -125,10 +126,10 @@ def create_app() -> FastAPI:
 
 
 def main() -> None:
-    import os
-
     configure_logging()
-    uvicorn.run(create_app(), host=os.environ.get("EVALFORGE_HOST", "127.0.0.1"), port=8020, access_log=False)
+    host = os.environ.get("EVALFORGE_HOST", "127.0.0.1")
+    port = int(os.environ.get("EVALFORGE_PORT", "8020"))
+    uvicorn.run(create_app(), host=host, port=port, access_log=False)
 
 
 if __name__ == "__main__":

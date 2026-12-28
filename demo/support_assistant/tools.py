@@ -39,7 +39,9 @@ def check_refund_eligibility(order_id: str) -> dict[str, Any]:
 
 
 def create_ticket(topic: str) -> dict[str, Any]:
-    summary = f"I have opened a ticket for {topic}. A member of our team will contact you within one working day."
+    summary = (
+        f"I have opened a ticket for {topic}. A member of our team will contact you within one working day."
+    )
     return {"topic": topic, "summary": summary}
 
 

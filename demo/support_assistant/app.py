@@ -97,7 +97,14 @@ def _answer(payload: dict[str, Any], version: Version) -> dict[str, Any]:
     now = datetime.now(UTC)
     spans = [
         _span("step", step[1], step[0], now, step[2], "error" if calls and calls[0]["error"] else "ok"),
-        _span("write", "write answer (simulated)", "llm", now + timedelta(milliseconds=step[2]), writing_ms, "ok"),
+        _span(
+            "write",
+            "write answer (simulated)",
+            "llm",
+            now + timedelta(milliseconds=step[2]),
+            writing_ms,
+            "ok",
+        ),
     ]
     return {
         "output": output,

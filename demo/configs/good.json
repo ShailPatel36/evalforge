@@ -1,0 +1,36 @@
+{
+  "name": "support-assistant",
+  "model": "mock",
+  "prompt_version": "v1",
+  "prompt_text": "Answer from the help articles only.",
+  "tools": [
+    "lookup_order",
+    "check_refund_eligibility",
+    "create_ticket"
+  ],
+  "evaluators": [
+    {
+      "name": "judge_correctness"
+    },
+    {
+      "name": "judge_groundedness"
+    },
+    {
+      "name": "required_terms"
+    },
+    {
+      "name": "tool_arguments"
+    },
+    {
+      "name": "forbidden_tools"
+    }
+  ],
+  "retrieval": {
+    "mode": "bm25",
+    "articles": 3
+  },
+  "adapter": {
+    "type": "python",
+    "target": "demo.support_assistant.app:answer_good"
+  }
+}
