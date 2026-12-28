@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterator
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Cookie, Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis import Redis
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from evalforge.db import session_scope
 from evalforge.errors import Forbidden, InvalidInput, NotFound, Unauthorized
 from evalforge.projects import Principal, Scope, authenticate, get_project
 from evalforge.runs.queue import RunQueue
+from evalforge.sessions import principal_for_session
 from evalforge.settings import get_settings
 
 
@@ -23,14 +24,25 @@ def get_db() -> Iterator[Session]:
 # "function" scope commits before the reply is sent, so a client can always read back what it just wrote.
 Db = Annotated[Session, Depends(get_db, scope="function")]
 _bearer = HTTPBearer(auto_error=False)
+SESSION_COOKIE = "evalforge_session"
 
 
 def get_principal(
-    db: Db, token: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+    db: Db,
+    request: Request,
+    token: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)] = None,
+    x_evalforge: Annotated[str | None, Header(include_in_schema=False)] = None,
 ) -> Principal:
-    if token is None:
+    if token is not None:
+        return authenticate(db, token.credentials)
+    if session is None:
         raise Unauthorized("Send an API key as 'Authorization: Bearer <key>'")
-    return authenticate(db, token.credentials)
+    # Browsers send the cookie on their own, even for another local app's page. Only our own page can
+    # add this header, because the API allows no cross-origin requests.
+    if request.method != "GET" and x_evalforge != "dashboard":
+        raise Forbidden("Changes made with a browser session need the header 'X-EvalForge: dashboard'")
+    return principal_for_session(db, session)
 
 
 Caller = Annotated[Principal, Depends(get_principal)]

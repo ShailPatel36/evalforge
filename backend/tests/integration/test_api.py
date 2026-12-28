@@ -114,6 +114,7 @@ def test_whole_flow_over_http(client):
 
 def test_every_route_needs_a_key(app):
     anonymous = TestClient(app)
+    open_routes = {("get", "/health"): 200, ("post", "/session"): 422}  # signing in is how a key is given
     seen = 0
     for path, methods in app.openapi()["paths"].items():
         for method in methods:
@@ -121,7 +122,7 @@ def test_every_route_needs_a_key(app):
             for part in ("{" + p.split("}")[0] + "}" for p in path.split("{")[1:]):
                 url = url.replace(part, str(uuid.uuid4()))
             status = anonymous.request(method.upper(), url).status_code
-            assert status == (200 if path == "/health" else 401), (method, path, status)
+            assert status == open_routes.get((method, path), 401), (method, path, status)
             seen += 1
     assert seen > 15
 

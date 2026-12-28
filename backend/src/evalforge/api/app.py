@@ -17,7 +17,7 @@ from sqlalchemy.exc import DataError, IntegrityError, OperationalError, SQLAlche
 from starlette.exceptions import HTTPException
 
 from evalforge.api.deps import Queue
-from evalforge.api.routes import datasets, projects, runs, traces
+from evalforge.api.routes import datasets, projects, runs, sessions, traces
 from evalforge.db import get_engine
 from evalforge.errors import EvalForgeError
 from evalforge.logs import configure_logging
@@ -103,7 +103,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, _on_validation)
     app.add_exception_handler(HTTPException, _on_http)
     app.add_exception_handler(SQLAlchemyError, _on_database)
-    for module in (projects, datasets, runs, traces):
+    for module in (sessions, projects, datasets, runs, traces):
         app.include_router(module.router)
 
     @app.get("/health", tags=["health"])

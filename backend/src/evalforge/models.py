@@ -45,8 +45,21 @@ class ApiKey(Owned, Base):
     __tablename__ = "api_keys"
 
     key_hash: Mapped[str] = mapped_column(Text, unique=True)
+    name: Mapped[str] = mapped_column(Text, default="", server_default="")
+    last4: Mapped[str] = mapped_column(Text, default="", server_default="")
     scopes: Mapped[list[str]] = mapped_column(ARRAY(Text))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BrowserSession(Row, Base):
+    """Belongs to one API key, or to the admin key when `admin_digest` is set."""
+
+    __tablename__ = "sessions"
+
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    api_key_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("api_keys.id"))
+    admin_digest: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Dataset(Owned, Base):

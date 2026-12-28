@@ -74,25 +74,48 @@ def get_owned[T: Owned](
     return row
 
 
-def _digest(plain: str) -> str:
+def digest(plain: str) -> str:
     return hashlib.sha256(plain.encode("utf-8")).hexdigest()
 
 
-def create_api_key(db: Session, project_id: uuid.UUID, scopes: set[Scope]) -> str:
+def create_api_key(db: Session, project_id: uuid.UUID, scopes: set[Scope], name: str = "") -> str:
     require_writable(db, project_id)
     plain = f"ef_{secrets.token_urlsafe(32)}"
-    db.add(ApiKey(project_id=project_id, key_hash=_digest(plain), scopes=sorted(scopes)))
+    db.add(
+        ApiKey(
+            project_id=project_id, key_hash=digest(plain), name=name, last4=plain[-4:], scopes=sorted(scopes)
+        )
+    )
     db.flush()
     return plain
 
 
-def authenticate(db: Session, plain_key: str) -> Principal:
+def revoke_api_key(db: Session, project_id: uuid.UUID, key_id: uuid.UUID) -> ApiKey:
+    """Allowed in an archived project too: a leaked key must always be stoppable."""
+    key = get_owned(db, ApiKey, key_id, project_id)
+    if key.revoked_at is None:
+        key.revoked_at = func.now()
+        db.flush()
+        db.refresh(key)
+    return key
+
+
+def is_admin_key(plain_key: str) -> bool:
     admin = get_settings().admin_key.get_secret_value()
-    if admin and hmac.compare_digest(plain_key.encode("utf-8"), admin.encode("utf-8")):
-        return Principal(None, ALL_SCOPES)
+    return bool(admin) and hmac.compare_digest(plain_key.encode("utf-8"), admin.encode("utf-8"))
+
+
+def find_key(db: Session, plain_key: str) -> ApiKey:
     key = db.scalars(
-        select(ApiKey).where(ApiKey.key_hash == _digest(plain_key), ApiKey.revoked_at.is_(None))
+        select(ApiKey).where(ApiKey.key_hash == digest(plain_key), ApiKey.revoked_at.is_(None))
     ).one_or_none()
     if key is None:
         raise Unauthorized("Missing or unknown API key")
+    return key
+
+
+def authenticate(db: Session, plain_key: str) -> Principal:
+    if is_admin_key(plain_key):
+        return Principal(None, ALL_SCOPES)
+    key = find_key(db, plain_key)
     return Principal(key.project_id, frozenset(key.scopes))

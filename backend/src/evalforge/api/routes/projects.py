@@ -1,13 +1,14 @@
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from evalforge.api.deps import Db, require_admin
 from evalforge.api.paging import Cursor, Limit, Page, paginate
-from evalforge.api.schemas import ApiKeyIn, ApiKeyOut, ProjectIn, ProjectOut
-from evalforge.models import Project
-from evalforge.projects import archive_project, create_api_key, create_project
+from evalforge.api.schemas import ApiKeyIn, ApiKeyInfo, ApiKeyOut, ProjectIn, ProjectOut
+from evalforge.models import ApiKey, Project
+from evalforge.projects import archive_project, create_api_key, create_project, get_project, revoke_api_key
 
 router = APIRouter(prefix="/projects", tags=["projects"], dependencies=[Depends(require_admin)])
 
@@ -36,4 +37,18 @@ def archive(project_id: uuid.UUID, db: Db) -> ProjectOut:
 
 @router.post("/{project_id}/api-keys", status_code=201)
 def create_key(project_id: uuid.UUID, body: ApiKeyIn, db: Db) -> ApiKeyOut:
-    return ApiKeyOut(key=create_api_key(db, project_id, body.scopes))
+    return ApiKeyOut(key=create_api_key(db, project_id, body.scopes, body.name))
+
+
+@router.get("/{project_id}/api-keys")
+def list_keys(project_id: uuid.UUID, db: Db, limit: Limit = 50, cursor: Cursor = None) -> Page[ApiKeyInfo]:
+    query = select(ApiKey).where(ApiKey.project_id == get_project(db, project_id).id)
+    rows, after = paginate(
+        db, query, [(ApiKey.created_at, datetime.fromisoformat), (ApiKey.id, uuid.UUID)], limit, cursor
+    )
+    return Page(items=[ApiKeyInfo.model_validate(r) for r in rows], next_cursor=after)
+
+
+@router.post("/{project_id}/api-keys/{key_id}/revoke")
+def revoke_key(project_id: uuid.UUID, key_id: uuid.UUID, db: Db) -> ApiKeyInfo:
+    return ApiKeyInfo.model_validate(revoke_api_key(db, project_id, key_id))

@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from evalforge.analysis.metrics import RunSummary
 from evalforge.datasets.importer import CaseIn
@@ -39,10 +39,30 @@ class ProjectOut(Out):
 
 class ApiKeyIn(In):
     scopes: set[Scope] = Field(min_length=1)
+    name: str = Field(default="", max_length=100)
 
 
 class ApiKeyOut(BaseModel):
     key: str = Field(description="Shown once. Only its hash is stored.")
+
+
+class ApiKeyInfo(Out):
+    id: uuid.UUID
+    name: str
+    last4: str
+    scopes: list[Scope]
+    created_at: datetime
+    revoked_at: datetime | None
+
+
+class SessionIn(In):
+    key: SecretStr
+
+
+class SessionOut(BaseModel):
+    admin: bool
+    scopes: list[str]
+    project: ProjectOut | None = Field(description="Null for the admin key, which can open every project")
 
 
 class DatasetIn(In):
