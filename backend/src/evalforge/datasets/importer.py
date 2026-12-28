@@ -100,6 +100,9 @@ def _csv_rows(text: str) -> Iterator[tuple[int, Any]]:
     number = 0
     try:
         for number, row in enumerate(reader, start=1):
+            cells = [c for v in row.values() for c in (v if isinstance(v, list) else [v])]
+            if not any(c and c.strip() for c in cells):
+                continue  # Excel often leaves rows of only commas at the end
             if None in row:
                 yield number, _BadRow(None, "More cells than the header has columns")
                 continue

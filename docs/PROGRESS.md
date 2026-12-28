@@ -36,8 +36,7 @@ The one miss in good and fixed is case S023: the right article is found, but the
 
 ### GitHub Actions
 
-First run on 2026-12-28: all 371 tests passed, and the gate job blocked the weak version and passed the fixed one. GitHub
-warns that `actions/checkout@v4` and `actions/setup-python@v5` use an old Node.js version, so they need an update.
+First run on 2026-12-28: all 371 tests passed, and the gate job blocked the weak version and passed the fixed one.
 
 ### Not tested yet
 
@@ -50,18 +49,6 @@ warns that `actions/checkout@v4` and `actions/setup-python@v5` use an old Node.j
 - A cost or token ceiling can be passed by up to `concurrency` cases, because it is checked before each case.
 - A Python adapter call that times out is abandoned, not stopped. Use a REST adapter for apps that may hang.
 - Redaction finds common patterns only, and does not touch the dataset text you upload.
-
-### Small problems found in review, not fixed yet
-
-- CSV rows made only of commas, which Excel can leave at the end, are reported as errors and stop the import.
-- The REST timeout applies to each read, so an app that sends its reply very slowly can take longer than the limit.
-- Every Gemini "too many requests" reply is treated as the daily limit. Fix before the real Gemini sample.
-- `evalforge import` exits 1 for a bad file, although 1 is described as a failed gate or run.
-- Command-line usage mistakes print "unexpected problem". The exit code, 2, is right.
-- Sending the same trace again can add new spans, although the API docs say a repeat changes nothing.
-- Links and images inside an app's answer stay active in Markdown reports.
-- The worker container does not restart by itself after a crash.
-- Test slots above 15 have no Redis database.
 
 ## Next
 

@@ -150,7 +150,7 @@ def test_import_publishes_and_prints_the_version(monkeypatch, policy, capsys):
 
 def test_import_with_bad_rows_saves_nothing(monkeypatch, policy, capsys):
     handler, calls = import_api([{"row": 2, "field": "input", "message": "Field required"}])
-    assert run(monkeypatch, handler, "import", policy, "--dataset", "d") == 1
+    assert run(monkeypatch, handler, "import", policy, "--dataset", "d") == 2
     assert "row 2" in capsys.readouterr().err and calls[-1].endswith("import-preview")
 
 
@@ -159,3 +159,12 @@ def test_compare_says_when_results_are_simulated(monkeypatch, capsys, simulated)
     body = {"paired_cases": 1, "excluded": [], "metrics": [], "regressions": [], "simulated": simulated}
     assert run(monkeypatch, lambda r: httpx.Response(200, json=body), "compare", A, B) == 0
     assert ("simulated" in capsys.readouterr().out) is simulated
+
+
+def test_usage_mistakes_are_explained(monkeypatch, capsys):
+    run(monkeypatch, lambda r: None, "gate")
+    err = capsys.readouterr().err
+    assert "Missing option" in err and "unexpected problem" not in err
+    run(monkeypatch, lambda r: None, "nope")
+    err = capsys.readouterr().err
+    assert "nope" in err and "unexpected problem" not in err

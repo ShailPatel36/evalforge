@@ -97,4 +97,50 @@ def test_gemini_errors_are_sorted(redis, code, expected):
         raise errors.APIError(code, {"error": {"message": "no", "status": "X"}})
 
     with pytest.raises(expected):
-        gemini(redis, fail).generate("q")
+        llm = gemini(redis, fail)
+        llm._sleep = lambda s: None
+        llm.generate("q")
+
+
+def quota_error(*quota_ids, delay="7s"):
+    details = [{"violations": [{"quotaId": q} for q in quota_ids]}]
+    if delay:
+        details.append({"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": delay})
+    return errors.APIError(429, {"error": {"message": "no", "status": "X", "details": details}})
+
+
+MINUTE, DAY = (f"GenerateRequestsPer{p}PerProjectPerModel-FreeTier" for p in ("Minute", "Day"))
+
+
+def scripted_gemini(redis, *replies):
+    left, waits = list(replies), []
+
+    def generate(**kw):
+        reply = left.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return SimpleNamespace(text=reply, usage_metadata=None)
+
+    llm = gemini(redis, generate)
+    llm._sleep = waits.append
+    return llm, waits, left
+
+
+def test_gemini_minute_limit_waits_as_told_and_tries_again(redis):
+    llm, waits, _ = scripted_gemini(redis, quota_error(MINUTE), quota_error(MINUTE, delay=None), "hi")
+    assert llm.generate("q").text == "hi"
+    assert waits[0] == pytest.approx(8, abs=1) and 30 <= waits[1] <= 61
+
+
+def test_gemini_daily_limit_stops_at_once_even_with_a_retry_hint(redis):
+    llm, waits, left = scripted_gemini(redis, quota_error(MINUTE, DAY), "hi")
+    with pytest.raises(QuotaExhausted):
+        llm.generate("q")
+    assert waits == [] and left == ["hi"]
+
+
+def test_gemini_minute_limit_that_never_clears_gives_up(redis):
+    llm, waits, _ = scripted_gemini(redis, *[quota_error(MINUTE, delay="9999s")] * 10)
+    with pytest.raises(QuotaExhausted):
+        llm.generate("q")
+    assert len(waits) == 3 and max(waits) <= 61

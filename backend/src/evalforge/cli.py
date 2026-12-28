@@ -1,6 +1,6 @@
 """The `evalforge` command. It talks to the API, so it runs anywhere the API can be reached.
 
-Exit codes: 0 pass, 1 the gate or run failed, 2 anything else, such as an unreachable API or bad arguments.
+Exit codes: 0 pass, 1 the gate or run failed, 2 anything else, such as an unreachable API, bad arguments or a file that cannot be imported.
 Identifiers go to stdout, for scripts. Everything meant for people goes to stderr, apart from reports.
 """
 
@@ -12,7 +12,6 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
-import click
 import httpx
 import typer
 
@@ -84,7 +83,7 @@ def import_cases(
         say(f"{len(checked['valid'])} valid cases")
         if checked["errors"] or checked["duplicates"]:
             say("Nothing was imported. Fix the file and try again.")
-            raise typer.Exit(1)
+            raise typer.Exit(2)
         if preview:
             return
         body = {"split": split, "cases": checked["valid"]}
@@ -197,12 +196,12 @@ def gate(
 def main(args: list[str] | None = None) -> NoReturn:
     try:
         code = app(args=args, standalone_mode=False)
-    except click.ClickException as exc:
-        exc.show()
+    except typer.TyperException as exc:
+        say(f"Error: {exc.format_message()} Try --help.")
         code = 2
-    except click.exceptions.Exit as exc:
+    except typer.Exit as exc:
         code = exc.exit_code
-    except click.Abort:
+    except typer.Abort:
         code = 2
     except CliError as exc:
         say(f"Error: {exc}")

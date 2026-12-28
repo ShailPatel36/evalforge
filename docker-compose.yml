@@ -24,6 +24,7 @@ services:
 
   api:
     <<: *backend
+    restart: on-failure
     ports: ["127.0.0.1:8020:8020"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -36,6 +37,7 @@ services:
 
   worker:
     <<: *backend
+    restart: on-failure
     command: ["python", "-m", "evalforge.runs.worker"]
     # Gives the worker your app's credentials. The settings below win over the same names in .env.
     env_file: [{ path: .env, required: false }]

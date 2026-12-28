@@ -7,6 +7,9 @@ import os
 from collections.abc import Iterator
 
 SLOT = int(os.environ.get("EVALFORGE_TEST_SLOT", "0"))
+if not 0 <= SLOT <= 14:
+    # Redis has databases 0 to 15, and 0 belongs to development: the tests must never empty it.
+    raise SystemExit("EVALFORGE_TEST_SLOT must be from 0 to 14")
 PG = os.environ.get("EVALFORGE_TEST_PG", "postgresql+psycopg://evalforge:evalforge@127.0.0.1:5436")
 REDIS = os.environ.get("EVALFORGE_TEST_REDIS", "redis://127.0.0.1:6380")
 DB_NAME = f"evalforge_test_{SLOT}"

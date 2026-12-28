@@ -81,3 +81,15 @@ def test_nul_character_is_reported_because_postgres_cannot_store_it():
 def test_broken_unicode_is_reported_because_postgres_cannot_store_it():
     p = parse_cases(b'{"case_id":"a","input":"x\\ud800y"}', "jsonl")
     assert p.valid == [] and p.errors[0].row == 1
+
+
+@pytest.mark.parametrize("blank", [",", " , ", ",,,"])
+def test_blank_rows_at_the_end_of_a_csv_are_skipped(blank):
+    p = parse_cases(f"case_id,input\nc1,hi\n{blank}\n{blank}\n".encode(), "csv")
+    assert p.errors == [] and len(p.valid) == 1
+
+
+def test_blank_csv_rows_do_not_shift_row_numbers_or_hide_an_empty_file():
+    p = parse_cases(b"case_id,input\n,\nc1,\n", "csv")
+    assert [e.row for e in p.errors] == [2]
+    assert "no cases" in parse_cases(b"case_id,input\n,\n", "csv").errors[0].message

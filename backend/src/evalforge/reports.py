@@ -2,6 +2,7 @@ import csv
 import html
 import io
 import json
+import re
 from typing import Any, Literal
 
 from evalforge.analysis.compare import Comparison
@@ -94,7 +95,9 @@ def _csv(view: RunView) -> str:
 
 
 def _md(value: Any) -> str:
-    return " ".join(html.escape(str(value), quote=False).replace("|", r"\|").split())
+    # Escaped so that text from an app or a judge cannot add cells, HTML, links or images to a report.
+    text = re.sub(r"[\\|\[\]]", r"\\\g<0>", html.escape(str(value), quote=False))
+    return " ".join(text.split())
 
 
 def _table(header: list[str], rows: list[list[Any]]) -> list[str]:

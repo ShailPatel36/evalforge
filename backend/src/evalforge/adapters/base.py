@@ -1,8 +1,10 @@
 """The contract between EvalForge and any app under test."""
 
+import queue
+import threading
 import time
 from collections.abc import Callable
-from typing import Annotated, Any, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol, cast
 
 from pydantic import AwareDatetime, BaseModel, Field, NonNegativeFloat, model_validator
 
@@ -70,6 +72,27 @@ class AdapterError(Exception):
         self.kind = kind
         self.message = message
         self.retryable = kind in _RETRYABLE
+
+
+def call_within[T](call: Callable[[], T], timeout_s: float) -> T:
+    """Run `call` and wait at most `timeout_s`. Python cannot kill a thread, so a late call is abandoned."""
+    done: queue.Queue[tuple[T | None, Exception | None]] = queue.Queue(maxsize=1)
+
+    def work() -> None:
+        try:
+            done.put((call(), None))
+        except Exception as exc:
+            done.put((None, exc))
+
+    # A daemon thread, because a hung call must not keep the worker from shutting down.
+    threading.Thread(target=work, daemon=True, name="app-call").start()
+    try:
+        result, error = done.get(timeout=timeout_s)
+    except queue.Empty:
+        raise AdapterError("timeout", f"No reply within {timeout_s} s") from None
+    if error is not None:
+        raise error
+    return cast(T, result)
 
 
 class Adapter(Protocol):

@@ -18,7 +18,8 @@ class TraceDetail(TraceOut):
 
 @router.post("", status_code=201)
 def ingest(body: TraceIn, db: Db, project_id: Ingester, response: Response) -> TraceCreated:
-    """Store a trace. Its trace_id makes this safe to repeat: a repeat replies 200 and changes nothing."""
+    """Store a trace. Its trace_id makes this safe to repeat: a repeat replies 200, never changes what is
+    stored, and adds any spans that were not sent before."""
     trace, created = ingest_trace(db, project_id, body)
     if not created:
         response.status_code = 200

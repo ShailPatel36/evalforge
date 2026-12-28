@@ -1,4 +1,6 @@
 import json
+import socket
+import threading
 import time
 
 import httpx
@@ -181,3 +183,44 @@ def test_mock_is_deterministic_and_simulated():
     a, b = mock.invoke(CASE, 1), mock.invoke(CASE, 1)
     assert a == b and a.simulated and a.output
     assert isinstance(a, AdapterResponse)
+
+
+@pytest.mark.parametrize("part", ["headers", "body"])
+def test_rest_timeout_covers_the_whole_reply(part):
+    """A server that sends a byte now and then never trips a per-read timeout."""
+    stop = threading.Event()
+
+    def drip(server):
+        conn, _ = server.accept()
+        with conn:
+            conn.recv(65536)
+            if part == "body":
+                conn.sendall(b"HTTP/1.1 200 OK\r\ncontent-length: 1000\r\n\r\n")
+            else:
+                conn.sendall(b"HTTP/1.1 200 OK\r\nx: ")
+            for _ in range(40):  # at most 4 seconds, so a broken timeout fails instead of hanging
+                if stop.wait(0.1):
+                    return
+                try:
+                    conn.sendall(b"a")
+                except OSError:
+                    return
+
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        threading.Thread(target=drip, args=(server,), daemon=True).start()
+        url = f"http://127.0.0.1:{server.getsockname()[1]}/"
+        adapter = build_adapter(RestSpec(type="rest", url=url), Settings(rest_allowed_hosts=["127.0.0.1"]))
+        started = time.perf_counter()
+        try:
+            with pytest.raises(AdapterError) as e:
+                adapter.invoke(CASE, 0.5)
+        finally:
+            stop.set()
+    assert e.value.kind == "timeout" and time.perf_counter() - started < 1.5
+
+
+def test_rest_reply_that_is_too_large_is_refused():
+    handler, _ = replies(httpx.Response(200, json={"output": "a" * 10_500_000}))
+    with pytest.raises(AdapterError) as e:
+        rest(handler).invoke(CASE, 5)
+    assert e.value.kind == "bad_response" and "10 MB" in e.value.message

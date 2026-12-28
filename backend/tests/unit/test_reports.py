@@ -70,3 +70,11 @@ def test_real_candidate_against_a_simulated_baseline_is_labelled():
     s, comparison = summarize(v), compare(base, v)
     assert "Simulated" in render_report(v, s, comparison, None, "markdown")
     assert json.loads(render_report(v, s, comparison, None, "json"))["simulated"] is True
+
+
+def test_markdown_from_an_app_cannot_add_links_or_images():
+    bad = case("a", "fail")
+    bad.results[EVALUATOR].rationale = r"![x](http://evil.test/p.png) \[y](http://evil.test)"
+    v = view([bad])
+    md = render_report(v, summarize(v), compare(view(["a"]), v), None, "markdown")
+    assert r"!\[x\](http" in md and r"\\\[y\](http" in md
