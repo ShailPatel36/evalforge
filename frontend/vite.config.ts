@@ -13,5 +13,13 @@ export default defineConfig({
     // In development the page and the API still share one origin, so the session cookie works as in production.
     proxy: { '^/(?!app(/|$)|@)': API },
   },
-  test: { environment: 'jsdom', globals: true, setupFiles: 'src/test/setup.ts', restoreMocks: true },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: 'src/test/setup.ts',
+    restoreMocks: true,
+    // Each worker holds a whole browser page in memory. More than four were slower and failed at random on a busy laptop.
+    maxWorkers: 4,
+    testTimeout: 15_000,
+  },
 })

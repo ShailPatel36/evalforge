@@ -32,6 +32,7 @@ export function AppShell({ project, children }: { project?: Schema<'ProjectOut'>
             {SECTIONS.map(([path, name]) => (
               <NavLink key={path} to={`/p/${project.id}/${path}`}>{name}</NavLink>
             ))}
+            {admin && <NavLink to={`/p/${project.id}/settings`}>Settings</NavLink>}
           </nav>
         )}
       </header>

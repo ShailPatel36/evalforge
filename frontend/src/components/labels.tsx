@@ -31,6 +31,8 @@ const STATUSES = {
   unavailable: ['warn', 'Unavailable'],
   trace_ok: ['good', 'Finished'],
   trace_error: ['bad', 'Had an error'],
+  in_use: ['good', 'In use'],
+  revoked: ['quiet', 'Revoked'],
   draft: ['quiet', 'Draft'],
   published: ['good', 'Published'],
   unknown_blocks: ['bad', 'Unknown, so it blocks'],

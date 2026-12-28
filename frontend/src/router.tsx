@@ -17,6 +17,7 @@ import { ProjectsPage } from './pages/projects'
 import { RunPage } from './pages/run'
 import { RunCasePage } from './pages/run-case'
 import { RunsPage } from './pages/runs'
+import { SettingsPage } from './pages/settings'
 import { SignInPage } from './pages/sign-in'
 import { TracePage } from './pages/trace'
 import { TracesPage } from './pages/traces'
@@ -109,6 +110,7 @@ export const routes: RouteObject[] = [
               { path: 'configs/new', element: <ConfigFormPage /> },
               { path: 'policies', element: <PoliciesPage /> },
               { path: 'policies/new', element: <PolicyFormPage /> },
+              { path: 'settings', element: <SettingsPage /> },
               { path: '*', element: <Missing what="Page" /> },
             ],
           },

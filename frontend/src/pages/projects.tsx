@@ -7,12 +7,12 @@ import { ReadOnlyLabel } from '../components/labels'
 import { Dialog, EmptyState, ErrorNotice, Field, Loading, PageHeading, TableBox, fieldError } from '../components/ui'
 import { when } from '../lib/format'
 
-const APP_TYPES = { llm: 'Single prompt (LLM)', rag: 'Answers from documents (RAG)', agent: 'Uses tools (agent)' }
-type AppType = keyof typeof APP_TYPES
+export const APP_TYPES = { llm: 'Single prompt (LLM)', rag: 'Answers from documents (RAG)', agent: 'Uses tools (agent)' }
+export type AppType = keyof typeof APP_TYPES
 
 function useRefreshProjects() {
   const client = useQueryClient()
-  return () => client.invalidateQueries({ queryKey: ['', '/projects'] })
+  return () => client.invalidateQueries({ predicate: ({ queryKey }) => ['/projects', '/projects/{project_id}'].includes(String(queryKey[1])) })
 }
 
 function NewProject({ onClose }: { onClose: () => void }) {
