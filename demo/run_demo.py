@@ -4,6 +4,8 @@ Needs the stack from `docker compose up -d --build --wait` and the backend packa
 Exits 0 only if the gate blocked the weak version and passed the repaired one.
 """
 
+import argparse
+import json
 import os
 import subprocess
 import sys
@@ -19,14 +21,14 @@ API = os.environ.get("EVALFORGE_API_URL", "http://127.0.0.1:8020")
 ADMIN_KEY = os.environ.get("EVALFORGE_ADMIN_KEY", "local-dev-admin-key")
 
 
-def project_key() -> str:
+def project_key() -> tuple[str, str]:
     admin = httpx.Client(base_url=API, headers={"Authorization": f"Bearer {ADMIN_KEY}"}, timeout=30)
     name = f"Support demo {datetime.now(UTC):%Y-%m-%d %H:%M:%S}"
     project = admin.post("/projects", json={"name": name, "environment": "demo", "app_type": "rag"})
     project.raise_for_status()
     key = admin.post(f"/projects/{project.json()['id']}/api-keys", json={"scopes": ["read", "write"]})
     key.raise_for_status()
-    return str(key.json()["key"])
+    return str(project.json()["id"]), str(key.json()["key"])
 
 
 def evalforge(key: str, *args: str) -> tuple[int, str]:
@@ -49,13 +51,23 @@ def must(key: str, *args: str) -> str:
 
 
 def main() -> None:
-    key = project_key()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--ids", type=Path, help="write the project, its key and the run IDs to this JSON file"
+    )
+    ids_file = parser.parse_args().ids
+    project_id, key = project_key()
     version = must(key, "import", str(DEMO / "data" / "support_v1.jsonl"), "--dataset", "support")
     runs = {}
     for name in ("good", "weak", "fixed"):
         print(f"\n== Running the {name} version on 100 cases ==", flush=True)
         config = str(DEMO / "configs" / f"{name}.json")
         runs[name] = must(key, "run", "--config", config, "--dataset-version", version, "--wait")
+
+    if ids_file:
+        ids = {"project_id": project_id, "key": key, "dataset_version_id": version, "runs": runs}
+        ids_file.parent.mkdir(parents=True, exist_ok=True)
+        ids_file.write_text(json.dumps(ids, indent=2), encoding="utf-8")
 
     exits = {}
     for name in ("weak", "fixed"):

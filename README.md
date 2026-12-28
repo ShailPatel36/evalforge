@@ -3,8 +3,8 @@
 EvalForge tests AI applications before you release them. It runs the same cases against your current version
 and a new one, explains every failure, and blocks the release when quality drops.
 
-**Status:** the engine, HTTP API and command line work. The dashboard is next. This is a portfolio project
-and is not claimed to be production-ready.
+**Status:** the engine, HTTP API, command line and dashboard work. This is a portfolio project and is not claimed
+to be production-ready.
 
 ## See it work
 
@@ -25,17 +25,34 @@ The demo runs a customer-support assistant for a made-up shop on 100 cases, in t
 | weak | Searches titles only, invents promises, looks up the wrong orders | FAIL, exit code 1 |
 | fixed | The same candidate with those faults repaired | PASS, exit code 0 |
 
-Reports are written to `reports/`. Measured numbers are in [docs/PROGRESS.md](docs/PROGRESS.md).
+Reports are written to `reports/`. To see the same story in a browser, open http://127.0.0.1:8020/app/ and sign in with
+`local-dev-admin-key`, or with your own `EVALFORGE_ADMIN_KEY` if you set one. Measured numbers are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 **What is real and what is simulated.** Search, tools, scoring, statistics and the gate are real code. Offline,
 the assistant copies sentences instead of generating them, its timings and token counts are made up, and the
 "judge" is a word-overlap rule. All of that is labelled *simulated* in the database and in every report. It shows
 that the tool works, not how good any model is.
 
+## The dashboard
+
+Everything the command line does can be done and understood in the browser:
+
+- **Runs:** progress, pass rates with their denominators, app failures kept apart from evaluation errors, filters by
+  tag and result, cancel, and export to Markdown, JSON or CSV.
+- **Cases and traces:** question, expected and actual answer, documents found, tool calls, the reason for every score,
+  and a timeline of each step.
+- **Compare:** the change per evaluator with its 95% interval and verdict, and every case that got worse.
+- **Release gate:** check a run against a policy and see which rule blocks it, and why.
+- **Datasets, configurations and policies:** import with a check of every row, publish, and save new versions.
+- **Settings** (admin key only): project keys and archiving.
+
+A project key opens one project; the admin key opens all. The key is exchanged for a 12-hour session cookie that page
+scripts cannot read.
+
 ## Test your own app
 
-1. Create a project and a key with the admin key (`EVALFORGE_ADMIN_KEY`): `POST /projects`, then
-   `POST /projects/{id}/api-keys`. Interactive API docs are at http://127.0.0.1:8020/docs.
+1. In the dashboard, create a project, then a key with Read and Write under its Settings. The API can do the same:
+   http://127.0.0.1:8020/docs.
 2. Give your app an endpoint that takes `{"case_id", "input", "metadata"}` and returns at least `{"output": "..."}`.
    It can also return `retrieved`, `tool_calls`, `input_tokens`, `output_tokens`, `model` and `spans`.
 3. Copy `.env.example` to `.env`. Set `EVALFORGE_REST_ALLOWED_HOSTS=["host.docker.internal"]` to reach an app on your
@@ -81,7 +98,8 @@ reached and keeps what it has. Google may use free-tier content to improve its p
   catches common shapes, not everything. Dataset text is stored as you upload it.
 - REST adapters call only allowed hosts and do not follow redirects. Python adapters load only listed functions, and
   run inside the worker, so list only code you trust.
-- There is no TLS, user login or rate limit on the API. It listens on 127.0.0.1 by default; keep it there.
+- There is no TLS and no rate limit, and people sign in with a shared key, not their own account. The API
+  listens on 127.0.0.1 by default; keep it there.
 
 ## Develop
 
@@ -89,6 +107,26 @@ reached and keeps what it has. Google may use free-tier content to improve its p
 docker compose --profile test up -d --wait test-db redis
 cd backend && pip install -r requirements-dev.lock && pip install --no-deps -e .
 pytest && ruff check . && mypy src
+```
+
+```bash
+cd frontend && npm ci
+npm run lint && npm run typecheck && npm test
+npm run dev        # http://127.0.0.1:5180/app/, using the API on port 8020
+```
+
+After changing the API, run `python scripts/openapi.py ../frontend/openapi.json` in `backend`, then `npm run types` in
+`frontend`.
+
+**Browser tests** use a second stack on port 8021, so your own data stays untouched. From the repository root:
+
+```bash
+export COMPOSE_FILE=docker-compose.yml:docker-compose.e2e.yml COMPOSE_PATH_SEPARATOR=: COMPOSE_PROJECT_NAME=evalforge-e2e
+export EVALFORGE_API_URL=http://127.0.0.1:8021 EVALFORGE_ADMIN_KEY=local-dev-admin-key
+docker compose up -d --build --wait api worker
+python demo/run_demo.py --ids reports/demo-ids.json
+(cd frontend && npx playwright install chromium && npm run e2e)
+docker compose down -v
 ```
 
 Design and plan: [docs/superpowers](docs/superpowers).

@@ -1,0 +1,18 @@
+# A second, separate stack for the browser tests, so they never touch the development database.
+# How to run it: "Browser tests" in the README.
+x-offline: &offline
+  EVALFORGE_LLM_PROVIDER: mock
+  EVALFORGE_ADMIN_KEY: local-dev-admin-key
+  GOOGLE_API_KEY: ""
+
+services:
+  api:
+    ports: !override ["127.0.0.1:8021:8020"]
+    environment: *offline
+  worker:
+    env_file: !reset []
+    environment: *offline
+  db:
+    ports: !reset []
+  redis:
+    ports: !reset []
