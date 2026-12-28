@@ -222,3 +222,11 @@ export const EVALUATORS: Schema<'EvaluatorInfo'>[] = [
   { name: 'json_schema', kind: 'rule', description: 'The answer must be JSON that fits a schema.', params_schema: { type: 'object', additionalProperties: false, required: ['schema'], properties: { schema: { type: 'object', title: 'Schema', additionalProperties: true } } } },
   { name: 'judge_correctness', kind: 'judge', description: 'A judge compares the answer with the expected output.', params_schema: { type: 'object', additionalProperties: false, properties: { pass_mark: { type: 'number', title: 'Pass Mark', default: 0.7, minimum: 0, maximum: 1 } } } },
 ]
+
+export const datasetVersion = (id: string, number: number, more: Partial<Schema<'VersionOut'>> = {}): Schema<'VersionOut'> => ({
+  id, dataset_id: 'd1', number, status: 'draft', split: 'holdout', case_count: 2, content_hash: 'abcdef1234567890', ...more,
+})
+export const testCase = (id: string, more: Partial<Schema<'CaseIn'>> = {}): Schema<'CaseIn'> => ({
+  case_id: id, input: `Question ${id}`, expected_output: `Answer ${id}`, reference_context: [], expected_tool_calls: null,
+  tags: ['help'], difficulty: 'easy', metadata: {}, ...more,
+})

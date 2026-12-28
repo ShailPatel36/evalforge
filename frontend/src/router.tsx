@@ -3,7 +3,11 @@ import { ApiError } from './api/client'
 import { ProjectContext, SessionContext, useGet, useSession, useSignedIn } from './api/queries'
 import { AppShell } from './components/AppShell'
 import { EmptyState, ErrorNotice, Loading, Missing } from './components/ui'
+import { CaseFormPage } from './pages/case-form'
 import { ComparePage } from './pages/compare'
+import { DatasetImportPage } from './pages/dataset-import'
+import { DatasetVersionPage } from './pages/dataset-version'
+import { DatasetsPage } from './pages/datasets'
 import { PoliciesPage } from './pages/policies'
 import { PolicyFormPage } from './pages/policy-form'
 import { ProjectsPage } from './pages/projects'
@@ -93,6 +97,10 @@ export const routes: RouteObject[] = [
               { path: 'compare', element: <ComparePage /> },
               { path: 'traces', element: <TracesPage /> },
               { path: 'traces/:traceId', element: <TracePage /> },
+              { path: 'datasets', element: <DatasetsPage /> },
+              { path: 'datasets/:datasetId/import', element: <DatasetImportPage /> },
+              { path: 'datasets/versions/:versionId', element: <DatasetVersionPage /> },
+              { path: 'datasets/versions/:versionId/cases/new', element: <CaseFormPage /> },
               { path: 'policies', element: <PoliciesPage /> },
               { path: 'policies/new', element: <PolicyFormPage /> },
               { path: '*', element: <Missing what="Page" /> },
