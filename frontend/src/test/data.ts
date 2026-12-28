@@ -190,3 +190,35 @@ export const comparison = (more: Partial<Schema<'Comparison'>> = {}): Schema<'Co
   baseline_run_id: 'r0', candidate_run_id: 'r1', baseline_status: 'completed', paired_cases: 100, excluded: [],
   metrics: [metricDelta('judge_correctness')], regressions: [], p95_ratio: 1.05, latency_pairs: 100, simulated: true, ...more,
 })
+
+export const POLICY_BODY = {
+  name: 'support-release', min_pass_rate: { judge_correctness: 0.85 }, max_regression_points: 3, max_p95_ratio: 1.2,
+  max_avg_cost_usd: null, max_eval_error_rate: 0.02, min_coverage: 0.95, critical_tag: 'critical', forbid_tool_violations: true,
+}
+export const versioned = (id: string, name: string, version: number, body: Record<string, unknown>): Schema<'VersionedOut'> => ({
+  id, name, version, body, content_hash: 'h', created_at: '2026-12-01T09:00:00Z',
+})
+
+export const gateResult = (more: Partial<Schema<'GateOut'>> = {}): Schema<'GateOut'> => ({
+  id: 'g1',
+  passed: false,
+  checks: [
+    { name: 'run_completed', status: 'pass', actual: null, limit: null, reason: 'The candidate run is completed' },
+    { name: 'min_pass_rate:judge_correctness', status: 'fail', actual: 0.48, limit: 0.85, reason: '0.48, needs at least 0.85' },
+    { name: 'max_avg_cost_usd', status: 'unavailable', actual: null, limit: 0.001, reason: "The app's cost is not known for every answered case" },
+    { name: 'max_regression_points:judge_correctness', status: 'fail', actual: -51, limit: -3, reason: '-51, needs at least -3' },
+    { name: 'max_p95_ratio', status: 'pass', actual: 1.0621, limit: 1.2, reason: '1.0621, needs at most 1.2' },
+    { name: 'critical_cases', status: 'fail', actual: 2, limit: 0, reason: 'Did not pass: S009, S015' },
+  ],
+  policy_id: 'pol1', dataset_version_id: 'v1', candidate_run_id: 'r1', baseline_run_id: 'r0',
+  candidate_config_id: 'c1', baseline_config_id: 'c0', simulated: true, created_at: '2026-12-01T11:00:00Z',
+  ...more,
+})
+
+export const EVALUATORS: Schema<'EvaluatorInfo'>[] = [
+  { name: 'regex', kind: 'rule', description: 'The answer must match a regular expression.', params_schema: { type: 'object', additionalProperties: false, required: ['pattern'], properties: { pattern: { type: 'string', title: 'Pattern' } } } },
+  { name: 'numeric_tolerance', kind: 'rule', description: 'Every number must appear.', params_schema: { type: 'object', additionalProperties: false, properties: { tolerance: { type: 'number', title: 'Tolerance', default: 0, minimum: 0 } } } },
+  { name: 'required_terms', kind: 'rule', description: 'The answer must contain every term.', params_schema: { type: 'object', additionalProperties: false, properties: { terms: { type: 'array', items: { type: 'string' }, title: 'Terms', default: [] } } } },
+  { name: 'json_schema', kind: 'rule', description: 'The answer must be JSON that fits a schema.', params_schema: { type: 'object', additionalProperties: false, required: ['schema'], properties: { schema: { type: 'object', title: 'Schema', additionalProperties: true } } } },
+  { name: 'judge_correctness', kind: 'judge', description: 'A judge compares the answer with the expected output.', params_schema: { type: 'object', additionalProperties: false, properties: { pass_mark: { type: 'number', title: 'Pass Mark', default: 0.7, minimum: 0, maximum: 1 } } } },
+]

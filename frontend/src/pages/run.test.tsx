@@ -1,11 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
-import { KEY_SESSION, PROJECT, cases, metric, run, runCase } from '../test/data'
+import { KEY_SESSION, PROJECT, cases, metric, page, run, runCase } from '../test/data'
 import { fakeApi, open, problem } from '../test/render'
 
 const FAILED = runCase('S009', { judge_correctness: 'fail', tool_arguments: 'not_applicable' }, { tags: ['critical'] })
 const setup = (detail: unknown = run(), list: unknown = cases([FAILED], 100), session: unknown = KEY_SESSION) =>
-  fakeApi({ 'GET /session': session, 'GET /runs/r1': detail, 'GET /runs/r1/cases': list })
+  fakeApi({ 'GET /session': session, 'GET /runs/r1': detail, 'GET /runs/r1/cases': list, 'GET /runs/r1/gate-results': page() })
 const row = (name: string) => screen.getByRole('row', { name: new RegExp(name) })
 const progress = (succeeded: number, more = {}) =>
   ({ total: 100, pending: 100 - succeeded, running: 0, succeeded, app_failed: 0, skipped: 0, ...more })

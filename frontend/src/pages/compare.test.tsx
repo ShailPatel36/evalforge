@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import type { Schema } from '../api/client'
-import { KEY_SESSION, comparison, metricDelta, page, regression, run, runItem } from '../test/data'
+import { KEY_SESSION, cases, comparison, metricDelta, page, regression, run, runItem } from '../test/data'
 import { fakeApi, open } from '../test/render'
 
 const named = (id: string, name: string, more: object = {}) => {
@@ -23,6 +23,8 @@ const setup = (reply: Schema<'Comparison'> = comparison(), more: Record<string, 
     'GET /runs/r1': named('r1', 'weak'),
     'GET /runs/r9': named('r9', 'elsewhere', { dataset_version_id: 'v2', provenance: { config: { name: 'elsewhere', version: 1 }, dataset: { name: 'support', version: 2, split: 'holdout' } } }),
     'GET /comparisons': reply,
+    'GET /runs/r1/gate-results': page(),
+    'GET /runs/r1/cases': cases([]),
     ...more,
   })
 const URL = '/p/p1/compare?baseline=r0&candidate=r1'

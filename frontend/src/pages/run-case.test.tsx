@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
-import { KEY_SESSION, caseDetail, cases, result, run, runCase, trace } from '../test/data'
+import { KEY_SESSION, caseDetail, cases, page, result, run, runCase, trace } from '../test/data'
 import { fakeApi, open, problem } from '../test/render'
 
 const LIST = cases(['S013', 'S015', 'S021'].map((id) => runCase(id, { judge_correctness: 'fail' })), 3)
@@ -9,6 +9,7 @@ const setup = (detail: unknown = caseDetail(), list: unknown = LIST) =>
     'GET /session': KEY_SESSION,
     'GET /runs/r1': run(),
     'GET /runs/r1/cases': list,
+    'GET /runs/r1/gate-results': page(),
     'GET /run-cases/rc-S015': detail,
     'GET /traces/t1': trace(),
   })

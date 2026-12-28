@@ -21,6 +21,9 @@ export const Facts = ({ facts }: { facts: [string, string][] }) => (
   <dl className="facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
 )
 
+/** Says what was just saved, on the page the form leads to. */
+export const Saved = ({ message }: { message?: string }) => (message ? <p className="notice" role="status">{message}</p> : null)
+
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="empty">

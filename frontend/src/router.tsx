@@ -4,6 +4,8 @@ import { ProjectContext, SessionContext, useGet, useSession, useSignedIn } from 
 import { AppShell } from './components/AppShell'
 import { EmptyState, ErrorNotice, Loading, Missing } from './components/ui'
 import { ComparePage } from './pages/compare'
+import { PoliciesPage } from './pages/policies'
+import { PolicyFormPage } from './pages/policy-form'
 import { ProjectsPage } from './pages/projects'
 import { RunPage } from './pages/run'
 import { RunCasePage } from './pages/run-case'
@@ -91,6 +93,8 @@ export const routes: RouteObject[] = [
               { path: 'compare', element: <ComparePage /> },
               { path: 'traces', element: <TracesPage /> },
               { path: 'traces/:traceId', element: <TracePage /> },
+              { path: 'policies', element: <PoliciesPage /> },
+              { path: 'policies/new', element: <PolicyFormPage /> },
               { path: '*', element: <Missing what="Page" /> },
             ],
           },

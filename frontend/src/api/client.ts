@@ -56,7 +56,7 @@ async function problem(response: Response) {
 
 /** Calls the API with the session cookie. The key itself is never held by the page. */
 export function createApi(projectId?: string) {
-  async function send(method: Method, path: string, options: Options<never, never> = {}) {
+  async function request(method: Method, path: string, options: Options<never, never> = {}) {
     const { path: params, query, body, headers } = options as Options<keyof paths, Method>
     const json = body !== undefined && !(body instanceof FormData)
     let response: Response
@@ -76,11 +76,21 @@ export function createApi(projectId?: string) {
       throw new ApiError(0, 'unreachable', UNREACHABLE)
     }
     if (!response.ok) throw await problem(response)
+    return response
+  }
+  async function send(method: Method, path: string, options?: Options<never, never>) {
+    const response = await request(method, path, options)
     return response.status === 204 ? undefined : response.json()
   }
   return {
     get: <P extends PathsWith<'get'>>(path: P, options?: Options<P, 'get'>): Promise<Reply<P, 'get'>> =>
       send('get', path, options as never),
+    /** A file, with the name the server gave it. */
+    download: async <P extends PathsWith<'get'>>(path: P, options?: Options<P, 'get'>) => {
+      const response = await request('get', path, options as never)
+      const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'download'
+      return { blob: await response.blob(), name }
+    },
     post: <P extends PathsWith<'post'>>(path: P, options?: Options<P, 'post'>): Promise<Reply<P, 'post'>> =>
       send('post', path, options as never),
     del: <P extends PathsWith<'delete'>>(path: P, options?: Options<P, 'delete'>): Promise<Reply<P, 'delete'>> =>

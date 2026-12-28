@@ -73,6 +73,14 @@ form { display: grid; gap: 1rem; }
 .field-error { color: var(--bad); font-weight: 600; }
 .check { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2rem; justify-self: start; }
 .check input { width: 1.1rem; height: 1.1rem; accent-color: var(--link); }
+.page-form { max-width: 60rem; gap: 1.5rem; }
+.page-form > .field { max-width: 30rem; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 1rem 0 0; min-width: 0; display: grid; gap: 0.75rem; }
+legend { float: left; width: 100%; padding: 0; font-size: 1.125rem; font-weight: 650; }
+.field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1rem 1.5rem; align-items: start; }
+.menu { position: relative; display: block; }
+.menu > summary { display: inline-flex; align-items: center; font-weight: 400; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); padding: 0.4rem 0.9rem; min-height: 2.5rem; }
+.menu-items { position: absolute; right: 0; z-index: 1; margin-top: 0.25rem; width: 15rem; display: grid; gap: 0.5rem; padding: 0.75rem; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; }
 .filters .field { width: 12rem; }
@@ -142,7 +150,9 @@ progress { width: 100%; height: 0.75rem; accent-color: var(--link); }
 .wrap { overflow-wrap: anywhere; }
 .small { font-size: 0.875rem; font-weight: 400; overflow-wrap: anywhere; }
 .part { gap: 0.5rem; align-content: start; justify-items: start; }
-.part > .table-box, .part > .facts { width: 100%; }
+.part > .table-box, .part > .facts, .part > .page-heading { width: 100%; }
+.part > .field { width: min(24rem, 100%); }
+td ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
 .part > .facts { border: 0; padding: 0 0 0.25rem; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 2.5rem; }
 .case-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
@@ -163,6 +173,7 @@ th details { display: block; font-weight: 400; }
 .span-error rect { fill: var(--mark-bad); }
 
 .verdict { min-width: 11rem; }
+td.roomy { min-width: 14rem; }
 .interval-cell { white-space: nowrap; }
 .interval { display: block; width: 12.5rem; height: 1.25rem; }
 .interval circle { fill: var(--ink); }
@@ -170,6 +181,7 @@ th details { display: block; font-weight: 400; }
 .interval-zero { stroke: var(--edge); stroke-width: 1; }
 
 @media (max-width: 40rem) {
+  .menu-items { right: auto; left: 0; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   .phone { display: inline; color: var(--quiet); }
   .stack, .stack tbody { display: block; }

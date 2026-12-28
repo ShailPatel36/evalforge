@@ -7,6 +7,8 @@ import { CASE_FILTERS, finished, isActive, provenance, readFilters, useRun, useR
 import { RunStatus, SimulatedLabel, StatusLabel, statusText, type Status } from '../components/labels'
 import { Dialog, EmptyState, ErrorNotice, Facts, Field, Loading, Missing, PageHeading, ShowMore, TableBox, isMissing } from '../components/ui'
 import { count, ms, percent, rate, usd, when } from '../lib/format'
+import { ExportMenu } from './export-menu'
+import { GatePanel, useDecisions } from './gate-panel'
 import { errorKind, evaluatorName, stopReason } from '../lib/names'
 
 type Metric = Schema<'EvaluatorMetric'>
@@ -250,6 +252,10 @@ export function RunPage() {
   const [cancelling, setCancelling] = useState(false)
   const loaded = useRun(runId)
   const run = loaded.data
+  const [shownId, setShownId] = useState('')
+  const ended = run !== undefined && !isActive(run)
+  const decisions = useDecisions(run, ended)
+  const decision = decisions.data?.items.find((d) => d.id === shownId) ?? decisions.data?.items[0]
   if (!run) {
     if (isMissing(loaded.error)) return <Missing what="Run" />
     return loaded.error ? <ErrorNotice error={loaded.error} onRetry={() => loaded.refetch()} /> : <Loading what="the run" />
@@ -263,6 +269,7 @@ export function RunPage() {
         <div className="actions">
           {canWrite && isActive(run) && !run.cancel_requested && <button type="button" onClick={() => setCancelling(true)}>Cancel run</button>}
           {!isActive(run) && <Link className="button" to={`/p/${project.id}/compare?candidate=${run.id}`} aria-label="Compare with another run">Compare</Link>}
+          {ended && <ExportMenu runId={run.id} decisionId={decision?.id} />}
         </div>
       </PageHeading>
       <p className="quiet">
@@ -276,6 +283,7 @@ export function RunPage() {
         <Evaluators summary={run.summary} />
         <Tags summary={run.summary} />
       </section>
+      {ended && <GatePanel run={run} decisions={decisions} shown={decision} onShow={setShownId} />}
       <Cases run={run} />
       {cancelling && <CancelRun run={run} onClose={() => setCancelling(false)} />}
     </>

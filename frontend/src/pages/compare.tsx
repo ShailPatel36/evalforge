@@ -41,7 +41,7 @@ function Metrics({ metrics }: { metrics: Delta[] }) {
                   <><IntervalBar low={m.ci_low} delta={m.delta} high={m.ci_high} reach={reach} /><span aria-hidden="true">{range(m.ci_low, m.ci_high)}</span></>
                 ) : MISSING}
               </td>
-              <td>{m.pairs ? `${count(m.wins)} better, ${count(m.losses)} worse, ${count(m.ties)} same` : 'None compared'}</td>
+              <td className="roomy">{m.pairs ? `${count(m.wins)} better, ${count(m.losses)} worse, ${count(m.ties)} same` : 'None compared'}</td>
             </tr>
           ))}
         </tbody>
@@ -70,7 +70,7 @@ function Regressions({ result }: { result: Comparison }) {
                   {r.critical && <> <span className="tag">critical</span></>}
                 </th>
                 <td>{r.evaluator === 'app' ? 'The app' : evaluatorName(r.evaluator)}</td>
-                <td className="reason"><PlainText text={r.rationale} /></td>
+                <td className="reason roomy"><PlainText text={r.rationale} /></td>
                 <td><Link to={to(result.baseline_run_id, r.baseline_run_case_id)} aria-label={`Baseline answer for ${r.case_id}`}>Baseline answer</Link></td>
               </tr>
             ))}

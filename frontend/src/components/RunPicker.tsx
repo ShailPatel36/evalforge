@@ -16,7 +16,7 @@ const optionText = (r: Item, withDataset: boolean) =>
     .filter(Boolean).join(', ')
 
 /** Picks a run. With a dataset version, only runs that can be compared case by case are offered. */
-export function RunPicker({ label, hint, value, chosen, datasetVersionId, except, disabled, required, onChange }: {
+export function RunPicker({ label, hint, value, chosen, datasetVersionId, except, disabled, error, onChange }: {
   label: string
   hint?: string
   value: string
@@ -24,7 +24,7 @@ export function RunPicker({ label, hint, value, chosen, datasetVersionId, except
   datasetVersionId?: string
   except?: string
   disabled?: boolean
-  required?: boolean
+  error?: string
   onChange: (id: string) => void
 }) {
   const runs = useRunList(datasetVersionId, !disabled)
@@ -32,9 +32,9 @@ export function RunPicker({ label, hint, value, chosen, datasetVersionId, except
   const unlisted = chosen && !items.some((r) => r.id === value)
   const notes = [hint, runs.data?.next_cursor && 'Only the newest 200 runs are listed.', runs.error?.message].filter(Boolean).join(' ')
   return (
-    <Field label={label} hint={notes || undefined}>
+    <Field label={label} hint={notes || undefined} error={error}>
       {(p) => (
-        <select {...p} disabled={disabled} required={required} value={value} onChange={(e) => onChange(e.target.value)}>
+        <select {...p} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="">Choose a run</option>
           {unlisted && <option value={value}>{`${runName(chosen)}, ${when(chosen.created_at)}`}</option>}
           {items.map((r) => <option key={r.id} value={r.id}>{optionText(r, !datasetVersionId)}</option>)}
