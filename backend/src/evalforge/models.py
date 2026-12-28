@@ -204,3 +204,27 @@ class EvaluationResult(Owned, Base):
     judge_cost_usd: Mapped[Decimal | None] = mapped_column(Money)
     judge_latency_ms: Mapped[float | None]
     simulated: Mapped[bool]
+
+
+class GatePolicy(Owned, Base):
+    __tablename__ = "gate_policies"
+    __table_args__ = (UniqueConstraint("project_id", "name", "version"),)
+
+    name: Mapped[str] = mapped_column(Text)
+    version: Mapped[int]
+    content_hash: Mapped[str] = mapped_column(Text)
+    body: Mapped[dict[str, Any]] = mapped_column(Json)
+
+
+class GateResult(Owned, Base):
+    __tablename__ = "gate_results"
+
+    policy_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("gate_policies.id"))
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_versions.id"))
+    candidate_run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), index=True)
+    baseline_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("runs.id"))
+    candidate_config_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiment_configs.id"))
+    baseline_config_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("experiment_configs.id"))
+    passed: Mapped[bool]
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(Json)
+    simulated: Mapped[bool]

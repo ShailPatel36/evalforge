@@ -1,0 +1,10 @@
+{
+  "name": "support-release",
+  "min_pass_rate": {"judge_correctness": 0.85, "judge_groundedness": 0.9},
+  "max_regression_points": 3,
+  "max_p95_ratio": 1.2,
+  "max_eval_error_rate": 0.02,
+  "min_coverage": 0.95,
+  "critical_tag": "critical",
+  "forbid_tool_violations": true
+}

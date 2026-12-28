@@ -2,18 +2,17 @@ import uuid
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from evalforge.adapters.registry import AdapterSpec
 from evalforge.errors import InvalidInput
 from evalforge.evaluators.base import EvaluatorSpec
 from evalforge.evaluators.registry import build_evaluators
-from evalforge.hashing import content_hash
 from evalforge.llm.mock import MockLLM
-from evalforge.models import ExperimentConfig, Project
+from evalforge.models import ExperimentConfig
 from evalforge.projects import require_writable
 from evalforge.tracing.redact import has_secret
+from evalforge.versioned import save_versioned
 
 
 class ConfigIn(BaseModel):
@@ -40,20 +39,4 @@ def save_config(db: Session, project_id: uuid.UUID, cfg: ConfigIn) -> Experiment
     if has_secret(body):
         raise InvalidInput("The config contains a secret. Name an environment variable in auth_env instead.")
     build_evaluators(cfg.evaluators, MockLLM(str))  # checks names and settings; nothing is called
-    digest = content_hash(body)
-
-    # Locking the project keeps two simultaneous saves from taking the same version number.
-    db.execute(select(Project.id).where(Project.id == project_id).with_for_update())
-    same_name = (ExperimentConfig.project_id == project_id, ExperimentConfig.name == cfg.name)
-    existing = db.scalars(
-        select(ExperimentConfig).where(*same_name, ExperimentConfig.content_hash == digest)
-    ).one_or_none()
-    if existing:
-        return existing
-    latest = db.scalar(select(func.max(ExperimentConfig.version)).where(*same_name))
-    config = ExperimentConfig(
-        project_id=project_id, name=cfg.name, version=(latest or 0) + 1, content_hash=digest, body=body
-    )
-    db.add(config)
-    db.flush()
-    return config
+    return save_versioned(db, ExperimentConfig, project_id, cfg.name, body)

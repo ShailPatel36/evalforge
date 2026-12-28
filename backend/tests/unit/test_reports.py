@@ -1,0 +1,62 @@
+import csv
+import io
+import json
+
+from evalforge.analysis.compare import compare
+from evalforge.analysis.metrics import summarize
+from evalforge.gates.policy import PolicyIn, evaluate_policy
+from evalforge.reports import render_report
+from tests.unit.views import EVALUATOR, case, many, view
+
+BASE = view(many("p" * 12))
+CAND = view([*many("p" * 9 + "ff"), case("c011", status="app_failed")])
+POLICY = PolicyIn(name="p", min_pass_rate={EVALUATOR: 0.9}, max_eval_error_rate=0, min_coverage=1)
+
+
+def render(fmt, v=CAND):
+    s, c = summarize(v), compare(BASE, v)
+    return render_report(v, s, c, evaluate_policy(POLICY, s, c, []), fmt)
+
+
+def test_reports_match_the_summary():
+    s = summarize(CAND)
+    data = json.loads(render("json"))
+    assert data["summary"]["evaluators"][EVALUATOR]["passed"] == s.evaluators[EVALUATOR].passed == 9
+    assert data["gate"]["passed"] is False and data["provenance"] == {"config": "cfg v1"}
+    rows = list(csv.DictReader(io.StringIO(render("csv"))))
+    assert len({r["case_id"] for r in rows}) == s.cases_total
+    assert sum(r["result"] == "pass" for r in rows) == 9
+    md = render("markdown")
+    assert "9 of 11" in md and "FAIL" in md and "cfg v1" in md
+
+
+def test_simulated_results_are_labelled():
+    cases = many("pp")
+    for c in cases:
+        c.simulated = True
+    v = view(cases)
+    assert "Simulated" in render("markdown", v)
+    assert json.loads(render("json", v))["simulated"] is True
+    assert next(csv.DictReader(io.StringIO(render("csv", v))))["simulated"] == "true"
+    assert "Simulated" not in render("markdown")
+
+
+def test_csv_cells_cannot_start_a_formula():
+    c = case("=1+1", "fail")
+    c.results[EVALUATOR].rationale = "@SUM(A1)"
+    row = next(csv.DictReader(io.StringIO(render("csv", view([c])))))
+    assert (row["case_id"], row["rationale"]) == ("'=1+1", "'@SUM(A1)")
+
+
+def test_markdown_cells_cannot_break_the_table():
+    base, bad = view(["a|b"]), case("a|b", "fail")
+    bad.results[EVALUATOR].rationale = "one | two\n<script>"
+    v = view([bad])
+    md = render_report(v, summarize(v), compare(base, v), None, "markdown")
+    line = next(x for x in md.splitlines() if "one" in x)
+    assert r"one \| two &lt;script&gt;" in line
+
+
+def test_report_without_a_baseline_or_gate():
+    for fmt in ("json", "csv", "markdown"):
+        assert render_report(CAND, summarize(CAND), None, None, fmt)
