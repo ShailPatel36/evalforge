@@ -34,10 +34,14 @@ The one miss in good and fixed is case S023: the right article is found, but the
 | trace | 9 ms | 15 ms |
 | comparison | 150 ms | 219 ms |
 
+### GitHub Actions
+
+First run on 2026-12-28: all 371 tests passed, and the gate job blocked the weak version and passed the fixed one. GitHub
+warns that `actions/checkout@v4` and `actions/setup-python@v5` use an old Node.js version, so they need an update.
+
 ### Not tested yet
 
 - Real Gemini calls. The code is tested against a stand-in; the free-tier sample belongs to Phase 3.
-- The GitHub Actions workflow. Its commands pass locally, but it has never run on GitHub.
 - Large datasets, many simultaneous users, and response times under load.
 
 ### Known limits
