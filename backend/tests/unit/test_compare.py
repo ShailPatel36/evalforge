@@ -1,8 +1,9 @@
 import uuid
 
+import numpy as np
 import pytest
 
-from evalforge.analysis.compare import compare
+from evalforge.analysis.compare import compare, resampled_means
 from evalforge.errors import InvalidInput
 from tests.unit.views import case, many, view
 
@@ -92,3 +93,11 @@ def test_comparison_is_simulated_if_either_run_is():
         c.simulated = True
     assert not compare(real, real).simulated
     assert compare(mock, real).simulated and compare(real, mock).simulated
+
+
+@pytest.mark.parametrize("n", [1, 7, 100, 101, 1501])
+def test_resampling_in_blocks_equals_resampling_one_round_at_a_time(n):
+    diff = np.random.default_rng(1).integers(-1, 2, n).astype(float)
+    rng = np.random.default_rng(42)
+    expected = [diff[rng.integers(0, n, n)].mean() for _ in range(500)]
+    assert resampled_means(diff, 500, 42) == pytest.approx(expected, abs=1e-12)

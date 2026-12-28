@@ -7,9 +7,10 @@ from redis import RedisError
 from sqlalchemy import any_, func, literal, select
 
 from evalforge.analysis.compare import Comparison, compare
+from evalforge.analysis.listing import RunListItem, list_items
 from evalforge.analysis.metrics import load_run_view, summarize
 from evalforge.api.deps import Db, Queue, Reader, Writer
-from evalforge.api.paging import Cursor, Limit, paginate
+from evalforge.api.paging import Cursor, Limit, Page, newest_first, paginate
 from evalforge.api.schemas import (
     GateIn,
     GateOut,
@@ -25,7 +26,15 @@ from evalforge.datasets.service import to_case_in
 from evalforge.errors import InvalidInput
 from evalforge.gates.policy import Check, GateDecision
 from evalforge.gates.service import run_gate
-from evalforge.models import Case, EvaluationResult, EvaluatorVersion, GateResult, Run, RunCase
+from evalforge.models import (
+    Case,
+    EvaluationResult,
+    EvaluatorVersion,
+    ExperimentConfig,
+    GateResult,
+    Run,
+    RunCase,
+)
 from evalforge.projects import get_owned
 from evalforge.reports import ReportFormat, render_report
 from evalforge.runs.service import create_run, request_cancel, run_progress
@@ -57,14 +66,34 @@ def start(
     return RunOut.model_validate(run)
 
 
+@router.get("/runs")
+def list_all(
+    db: Db,
+    project_id: Reader,
+    status: Literal["queued", "running", "completed", "failed", "cancelled"] | None = None,
+    dataset_version_id: uuid.UUID | None = None,
+    limit: Limit = 50,
+    cursor: Cursor = None,
+) -> Page[RunListItem]:
+    """Newest first."""
+    query = select(Run).where(Run.project_id == project_id)
+    if status:
+        query = query.where(Run.status == status)
+    if dataset_version_id:
+        query = query.where(Run.dataset_version_id == dataset_version_id)
+    rows, after = paginate(db, query, newest_first(Run), limit, cursor, descending=True)
+    return Page(items=list_items(db, rows), next_cursor=after)
+
+
 @router.get("/runs/{run_id}")
-def detail(run_id: uuid.UUID, db: Db, project_id: Reader) -> RunDetail:
+def detail(run_id: uuid.UUID, db: Db, project_id: Reader, tag: str | None = None) -> RunDetail:
+    """With a tag, `summary` covers only the cases with that tag."""
     view = load_run_view(db, run_id, project_id)
     run = RunOut.model_validate(db.get_one(Run, run_id))
     return RunDetail(
         **run.model_dump(),
         progress=run_progress(db, run_id),
-        summary=summarize(view),
+        summary=summarize(view, tag),
         provenance=view.provenance,
     )
 
@@ -82,16 +111,31 @@ def cases(
     project_id: Reader,
     status: Literal["pending", "running", "succeeded", "app_failed", "skipped"] | None = None,
     tag: str | None = None,
+    evaluator: str | None = None,
+    result: Literal["pass", "fail", "error", "not_applicable", "missing"] | None = None,
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> RunCasePage:
-    get_owned(db, Run, run_id, project_id)
+    run = get_owned(db, Run, run_id, project_id)
+    if (evaluator is None) != (result is None):
+        raise InvalidInput("Send 'evaluator' and 'result' together")
     query = select(RunCase).join(Case, Case.id == RunCase.case_pk).where(RunCase.run_id == run_id)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     if status:
         query = query.where(RunCase.status == status)
     if tag:
         query = query.where(literal(tag) == any_(Case.tags))
+    if evaluator is not None:
+        used = [e["name"] for e in db.get_one(ExperimentConfig, run.config_id).body["evaluators"]]
+        if evaluator not in used:
+            raise InvalidInput(f"This run has no evaluator '{evaluator}'. It has: {', '.join(used)}")
+        found = select(EvaluationResult.id).where(
+            EvaluationResult.run_case_id == RunCase.id, EvaluationResult.name == evaluator
+        )
+        if result == "missing":
+            query = query.where(~found.exists())
+        else:
+            query = query.where(found.where(EvaluationResult.status == result).exists())
     matched = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows, after = paginate(db, query, [(RunCase.case_id, str)], limit, cursor)
     ids = [r.id for r in rows]
@@ -179,6 +223,22 @@ def gate(run_id: uuid.UUID, body: GateIn, db: Db, project_id: Writer) -> GateOut
     result = run_gate(db, run_id, body.baseline_run_id, body.policy_id)
     db.refresh(result)
     return GateOut.model_validate(result)
+
+
+@router.get("/runs/{run_id}/gate-results")
+def gate_history(
+    run_id: uuid.UUID, db: Db, project_id: Reader, limit: Limit = 50, cursor: Cursor = None
+) -> Page[GateOut]:
+    """Every decision made about this run, newest first."""
+    get_owned(db, Run, run_id, project_id)
+    query = select(GateResult).where(GateResult.candidate_run_id == run_id)
+    rows, after = paginate(db, query, newest_first(GateResult), limit, cursor, descending=True)
+    return Page(items=[GateOut.model_validate(r) for r in rows], next_cursor=after)
+
+
+@router.get("/gate-results/{gate_result_id}")
+def gate_result(gate_result_id: uuid.UUID, db: Db, project_id: Reader) -> GateOut:
+    return GateOut.model_validate(get_owned(db, GateResult, gate_result_id, project_id))
 
 
 @router.get("/runs/{run_id}/export")

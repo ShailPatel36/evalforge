@@ -12,6 +12,7 @@ from evalforge.errors import InvalidInput
 Verdict = Literal["improved", "regressed", "inconclusive", "unavailable"]
 MIN_PAIRS = 10  # with fewer, an interval can look certain by luck
 _SCORED = ("pass", "fail")
+_BLOCK = 250_000  # values drawn at a time
 
 
 class Excluded(BaseModel):
@@ -76,6 +77,15 @@ def _unavailable(name: str, note: str) -> MetricDelta:
     )
 
 
+def resampled_means(diff: np.ndarray, resamples: int, seed: int) -> np.ndarray:
+    """The mean of each bootstrap round. Rounds are drawn in blocks, which is fast and keeps memory small."""
+    n = len(diff)
+    rng = np.random.default_rng(seed)
+    block = max(1, _BLOCK // n)
+    sizes = [min(block, resamples - start) for start in range(0, resamples, block)]
+    return np.concatenate([diff[rng.integers(0, n, (size, n))].mean(axis=1) for size in sizes])
+
+
 def _delta(name: str, pairs: list[tuple[CaseView, CaseView]], resamples: int, seed: int) -> MetricDelta:
     both = [
         (b.results[name].status == "pass", c.results[name].status == "pass")
@@ -89,9 +99,7 @@ def _delta(name: str, pairs: list[tuple[CaseView, CaseView]], resamples: int, se
         return _unavailable(name, "No case was scored in both runs")
     base, cand = np.array(both, dtype=float).T
     diff = cand - base
-    rng = np.random.default_rng(seed)
-    means = np.array([diff[rng.integers(0, len(diff), len(diff))].mean() for _ in range(resamples)])
-    low, high = (float(x) for x in np.percentile(means, [2.5, 97.5]))
+    low, high = (float(x) for x in np.percentile(resampled_means(diff, resamples, seed), [2.5, 97.5]))
     verdict: Verdict = "improved" if low > 0 else "regressed" if high < 0 else "inconclusive"
     note = "" if verdict != "inconclusive" else "The 95% interval includes zero"
     if len(diff) < MIN_PAIRS:

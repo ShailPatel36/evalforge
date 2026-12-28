@@ -15,14 +15,16 @@ def theirs(client):  # noqa: F811
     run_id = ok(start(client, body), 202)["id"]
     execute(run_id)
     case = ok(client.get(f"/runs/{run_id}/cases"))["items"][0]
+    policy = ok(client.post("/gate-policies", json=POLICY), 201)["id"]
     return {
+        "gate": ok(client.post(f"/runs/{run_id}/gate", json={"policy_id": policy}), 201)["id"],
         "dataset": ok(client.get("/datasets"))["items"][0]["id"],
         "version": body["dataset_version_id"],
         "config": body["config_id"],
         "run": run_id,
         "case": case["run_case_id"],
         "trace": case["trace_id"],
-        "policy": ok(client.post("/gate-policies", json=POLICY), 201)["id"],
+        "policy": policy,
     }
 
 
@@ -38,6 +40,8 @@ REQUESTS = [
     ("GET", "/run-cases/{case}", None),
     ("GET", "/traces/{trace}", None),
     ("GET", "/comparisons?baseline={run}&candidate={run}", None),
+    ("GET", "/runs/{run}/gate-results", None),
+    ("GET", "/gate-results/{gate}", None),
     ("GET", "/configs/{config}", None),
     ("GET", "/gate-policies/{policy}", None),
     ("GET", "/dataset-versions/{version}", None),
@@ -62,7 +66,7 @@ def test_other_project_gets_404(intruder, theirs):
 
 
 def test_lists_show_only_the_callers_rows(intruder, theirs):
-    for path in ("/datasets", "/configs", "/gate-policies", "/traces"):
+    for path in ("/datasets", "/runs", "/configs", "/gate-policies", "/traces"):
         assert ok(intruder.get(path))["items"] == [], path
 
 

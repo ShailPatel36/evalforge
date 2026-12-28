@@ -5,7 +5,16 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Numeric, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import Text
@@ -105,7 +114,11 @@ class Case(Owned, Base):
 
 class Trace(Owned, Base):
     __tablename__ = "traces"
-    __table_args__ = (UniqueConstraint("project_id", "trace_id"), _one_of("status", "ok", "error"))
+    __table_args__ = (
+        UniqueConstraint("project_id", "trace_id"),
+        Index(None, "project_id", "started_at"),
+        _one_of("status", "ok", "error"),
+    )
 
     trace_id: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
@@ -157,6 +170,7 @@ class Run(Owned, Base):
     __tablename__ = "runs"
     __table_args__ = (
         UniqueConstraint("project_id", "idempotency_key"),
+        Index(None, "project_id", "created_at"),
         _one_of("status", "queued", "running", "completed", "failed", "cancelled"),
     )
 
