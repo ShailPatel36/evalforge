@@ -7,7 +7,7 @@ import os
 from collections.abc import Iterator
 
 SLOT = int(os.environ.get("EVALFORGE_TEST_SLOT", "0"))
-PG = os.environ.get("EVALFORGE_TEST_PG", "postgresql+psycopg://evalforge:evalforge@127.0.0.1:5435")
+PG = os.environ.get("EVALFORGE_TEST_PG", "postgresql+psycopg://evalforge:evalforge@127.0.0.1:5436")
 REDIS = os.environ.get("EVALFORGE_TEST_REDIS", "redis://127.0.0.1:6380")
 DB_NAME = f"evalforge_test_{SLOT}"
 

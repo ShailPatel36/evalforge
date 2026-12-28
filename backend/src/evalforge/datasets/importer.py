@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from evalforge.storable import is_storable_text
+
 csv.field_size_limit(10 * 1024 * 1024)
 
 Format = Literal["jsonl", "csv"]
@@ -26,12 +28,12 @@ class ExpectedToolCall(BaseModel):
     arguments: dict[str, Any] = {}
 
 
-def _has_nul(value: Any) -> bool:
+def _unstorable(value: Any) -> bool:
     if isinstance(value, str):
-        return "\x00" in value
+        return not is_storable_text(value)
     if isinstance(value, dict):
-        return any(_has_nul(k) or _has_nul(v) for k, v in value.items())
-    return isinstance(value, list) and any(_has_nul(v) for v in value)
+        return any(_unstorable(k) or _unstorable(v) for k, v in value.items())
+    return isinstance(value, list) and any(_unstorable(v) for v in value)
 
 
 class CaseIn(BaseModel):
@@ -48,9 +50,9 @@ class CaseIn(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _no_nul(cls, data: Any) -> Any:
-        if _has_nul(data):
-            raise ValueError("contains a NUL character, which cannot be stored")
+    def _can_be_stored(cls, data: Any) -> Any:
+        if _unstorable(data):
+            raise ValueError("contains a NUL or broken Unicode character, which cannot be stored")
         return data
 
 

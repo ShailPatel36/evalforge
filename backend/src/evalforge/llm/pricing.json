@@ -1,0 +1,14 @@
+{
+  "version": "2026-12-27",
+  "source": "https://aistudio.google.com/docs/pricing",
+  "note": "USD per 1M tokens, paid standard tier. Free-tier use costs nothing; estimates show what paid use would cost. 'mock' borrows the gemini-3.5-flash-lite price for illustration.",
+  "models": {
+    "gemini-3.8-flash": [
+      {"from": "2026-01-01", "input": "0.75", "output": "3.75"},
+      {"from": "2027-01-01", "input": "1.50", "output": "7.50"}
+    ],
+    "gemini-3.5-flash-lite": [{"from": "2026-01-01", "input": "0.30", "output": "2.50"}],
+    "gemini-3.1-flash-lite": [{"from": "2026-01-01", "input": "0.25", "output": "1.50"}],
+    "mock": [{"from": "2026-01-01", "input": "0.30", "output": "2.50"}]
+  }
+}

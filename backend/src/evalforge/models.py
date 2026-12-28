@@ -117,3 +117,12 @@ class Span(Owned, Base):
     duration_ms: Mapped[float]
     status: Mapped[str] = mapped_column(Text)
     attributes: Mapped[dict[str, Any]] = mapped_column(Json)
+
+
+class EvaluatorVersion(Owned, Base):
+    __tablename__ = "evaluator_versions"
+    __table_args__ = (UniqueConstraint("project_id", "name", "version"),)
+
+    name: Mapped[str] = mapped_column(Text)
+    version: Mapped[str] = mapped_column(Text)
+    definition: Mapped[dict[str, Any]] = mapped_column(Json)

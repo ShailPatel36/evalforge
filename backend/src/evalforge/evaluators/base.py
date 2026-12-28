@@ -1,0 +1,78 @@
+from decimal import Decimal
+from typing import Any, ClassVar, Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from evalforge.adapters.base import AdapterResponse
+from evalforge.datasets.importer import CaseIn
+from evalforge.errors import InvalidInput
+from evalforge.hashing import content_hash
+
+EvalStatus = Literal["pass", "fail", "error", "not_applicable"]
+
+
+class EvaluatorSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    params: dict[str, Any] = {}
+
+
+class EvalOutcome(BaseModel):
+    status: EvalStatus
+    score: float | None  # 0..1; None for error and not_applicable
+    rationale: str
+    evidence: list[dict[str, Any]] = []
+    judge_cost_usd: Decimal | None = None
+    judge_latency_ms: float | None = None
+    simulated: bool = False
+
+
+class Params(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Evaluator:
+    """One way to score an answer. Raise CODE_VERSION when a change could alter any score."""
+
+    name: ClassVar[str]
+    CODE_VERSION: ClassVar[int] = 1
+    Params: ClassVar[type[Params]] = Params
+
+    def __init__(self, params: dict[str, Any]) -> None:
+        try:
+            self.params: Any = self.Params.model_validate(params)
+        except ValidationError as exc:
+            details = [{"field": ".".join(map(str, e["loc"])), "message": e["msg"]} for e in exc.errors()]
+            raise InvalidInput(f"Invalid settings for evaluator '{self.name}'", details) from exc
+        self._given = params
+
+    @property
+    def definition(self) -> dict[str, Any]:
+        """Everything that decides a score. Its hash is the evaluator's version."""
+        return {"name": self.name, "params": self._given, "code_version": self.CODE_VERSION}
+
+    @property
+    def version(self) -> str:
+        return content_hash(self.definition)
+
+    def evaluate(self, case: CaseIn, response: AdapterResponse) -> EvalOutcome:
+        raise NotImplementedError
+
+
+def case_list(case: CaseIn, key: str) -> list[str]:
+    """A list from the case's metadata. A single text value counts as a list of one."""
+    value = case.metadata.get(key, [])
+    return [str(v) for v in value] if isinstance(value, list) else [str(value)]
+
+
+def not_applicable(reason: str) -> EvalOutcome:
+    return EvalOutcome(status="not_applicable", score=None, rationale=reason)
+
+
+def scored(passed: bool, rationale: str, *, score: float | None = None, **evidence: Any) -> EvalOutcome:
+    return EvalOutcome(
+        status="pass" if passed else "fail",
+        score=float(passed) if score is None else score,
+        rationale=rationale,
+        evidence=[evidence] if evidence else [],
+    )

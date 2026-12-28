@@ -15,6 +15,22 @@ services:
       timeout: 3s
       retries: 30
 
+  # Throwaway database for the test suite: in memory and without fsync, so tests stay fast.
+  test-db:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    environment:
+      POSTGRES_USER: evalforge
+      POSTGRES_PASSWORD: evalforge
+    ports: ["127.0.0.1:5436:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evalforge"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:6380:6379"]

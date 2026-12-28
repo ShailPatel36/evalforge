@@ -23,6 +23,7 @@ dependencies = [
   "jsonschema>=4.23",
   "numpy>=2.1",
   "google-genai>=1.0",
+  "tzdata>=2024.2",
 ]
 
 [project.optional-dependencies]
@@ -50,7 +51,7 @@ extend-exclude = ["migrations/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
-ignore = ["B008"]
+ignore = ["B008", "E501", "RUF012"]  # E501: the formatter owns line length; RUF012: pydantic models
 
 [tool.mypy]
 python_version = "3.12"

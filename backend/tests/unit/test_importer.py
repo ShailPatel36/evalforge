@@ -76,3 +76,8 @@ def test_file_that_is_not_utf8_is_an_error():
 def test_nul_character_is_reported_because_postgres_cannot_store_it():
     p = parse_cases(b'{"case_id":"a","input":"x\\u0000y"}', "jsonl")
     assert p.valid == [] and p.errors[0].row == 1
+
+
+def test_broken_unicode_is_reported_because_postgres_cannot_store_it():
+    p = parse_cases(b'{"case_id":"a","input":"x\\ud800y"}', "jsonl")
+    assert p.valid == [] and p.errors[0].row == 1
