@@ -66,3 +66,12 @@ def redis() -> Iterator[Redis]:
     yield client
     client.flushdb()
     client.close()
+
+
+@pytest.fixture
+def project(db: Session):  # type: ignore[no-untyped-def]
+    from evalforge.projects import create_project
+
+    p = create_project(db, "Shop", "dev", "rag")
+    db.commit()
+    return p
