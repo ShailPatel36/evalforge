@@ -23,8 +23,12 @@ class Principal:
     scopes: frozenset[str]
 
 
-def create_project(db: Session, name: str, environment: str, app_type: str) -> Project:
-    project = Project(name=name, environment=environment, app_type=app_type)
+def create_project(
+    db: Session, name: str, environment: str, app_type: str, redact_fields: Sequence[str] = ()
+) -> Project:
+    project = Project(
+        name=name, environment=environment, app_type=app_type, redact_fields=list(redact_fields)
+    )
     db.add(project)
     db.flush()
     return project

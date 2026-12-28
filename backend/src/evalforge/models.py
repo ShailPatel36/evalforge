@@ -35,6 +35,7 @@ class Project(Row, Base):
     name: Mapped[str] = mapped_column(Text)
     environment: Mapped[str] = mapped_column(Text)
     app_type: Mapped[str] = mapped_column(Text)
+    redact_fields: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, server_default="{}")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -85,3 +86,34 @@ class Case(Owned, Base):
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
     difficulty: Mapped[str] = mapped_column(Text)
     meta: Mapped[dict[str, Any]] = mapped_column("metadata", Json)
+
+
+class Trace(Owned, Base):
+    __tablename__ = "traces"
+    __table_args__ = (UniqueConstraint("project_id", "trace_id"), _one_of("status", "ok", "error"))
+
+    trace_id: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    duration_ms: Mapped[float]
+    status: Mapped[str] = mapped_column(Text)
+    input: Mapped[Any] = mapped_column(Json, nullable=True)
+    output: Mapped[Any] = mapped_column(Json, nullable=True)
+    model: Mapped[str | None] = mapped_column(Text)
+    usage: Mapped[dict[str, Any]] = mapped_column(Json)
+    simulated: Mapped[bool]
+
+
+class Span(Owned, Base):
+    __tablename__ = "spans"
+    __table_args__ = (UniqueConstraint("trace_pk", "span_id"), _one_of("status", "ok", "error"))
+
+    trace_pk: Mapped[uuid.UUID] = mapped_column(ForeignKey("traces.id"))
+    span_id: Mapped[str] = mapped_column(Text)
+    parent_id: Mapped[str | None] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[float]
+    status: Mapped[str] = mapped_column(Text)
+    attributes: Mapped[dict[str, Any]] = mapped_column(Json)

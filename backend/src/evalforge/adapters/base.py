@@ -1,0 +1,93 @@
+"""The contract between EvalForge and any app under test."""
+
+import time
+from collections.abc import Callable
+from typing import Any, Literal, Protocol
+
+from pydantic import AwareDatetime, BaseModel, Field, NonNegativeFloat, NonNegativeInt, model_validator
+
+from evalforge.storable import storable
+
+SpanKind = Literal["llm", "retrieval", "tool", "agent", "other"]
+ErrorKind = Literal["timeout", "rate_limited", "unavailable", "bad_response", "app_error"]
+_RETRYABLE = {"timeout", "rate_limited", "unavailable"}
+
+
+class SpanIn(BaseModel):
+    span_id: str = Field(min_length=1, max_length=200)
+    parent_id: str | None = None
+    name: str
+    kind: SpanKind = "other"
+    started_at: AwareDatetime
+    duration_ms: NonNegativeFloat
+    status: Literal["ok", "error"] = "ok"
+    attributes: dict[str, Any] = {}
+
+
+class AppInput(BaseModel):
+    """What the app sees. It must never carry the expected answer or the evidence."""
+
+    case_id: str
+    input: str
+    metadata: dict[str, Any] = {}
+
+
+class RetrievedChunk(BaseModel):
+    doc_id: str
+    text: str
+    score: float | None = None
+    rank: int
+
+
+class ToolCall(BaseModel):
+    name: str
+    arguments: dict[str, Any] = {}
+    result: Any = None
+    error: str | None = None
+
+
+class AdapterResponse(BaseModel):
+    output: str | None
+    retrieved: list[RetrievedChunk] = []
+    tool_calls: list[ToolCall] = []
+    input_tokens: NonNegativeInt | None = None
+    output_tokens: NonNegativeInt | None = None
+    model: str | None = None
+    latency_ms: NonNegativeFloat | None = None  # None: the caller's measured time is used
+    spans: list[SpanIn] = []
+    simulated: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _clean(cls, data: Any) -> Any:
+        return storable(data)
+
+
+class AdapterError(Exception):
+    def __init__(self, kind: ErrorKind, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+        self.message = message
+        self.retryable = kind in _RETRYABLE
+
+
+class Adapter(Protocol):
+    def invoke(self, case: AppInput, timeout_s: float) -> AdapterResponse: ...
+
+
+def invoke_with_retry(
+    adapter: Adapter,
+    case: AppInput,
+    timeout_s: float,
+    max_retries: int,
+    sleep: Callable[[float], None] = time.sleep,
+) -> AdapterResponse:
+    attempt = 0
+    while True:
+        try:
+            return adapter.invoke(case, timeout_s)
+        except AdapterError as exc:
+            if not exc.retryable or attempt >= max_retries:
+                raise
+        sleep(0.5 * 2**attempt)
+        attempt += 1
