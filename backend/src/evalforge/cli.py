@@ -153,6 +153,8 @@ def compare(baseline: str, candidate: str) -> None:
         params = {"baseline": baseline, "candidate": candidate}
         result = _send(client, "GET", "/comparisons", params=params).json()
     typer.echo(f"{result['paired_cases']} paired cases, {len(result['excluded'])} excluded")
+    if result["simulated"]:
+        typer.echo("These results are simulated: some or all come from the offline mock.")
     for m in result["metrics"]:
         typer.echo(
             f"{m['name']:<22} {_percent(m['baseline']):>7} -> {_percent(m['candidate']):>7}  "
@@ -187,7 +189,7 @@ def gate(
     for c in result["checks"]:
         say(f"{c['status'].upper():<12}{c['name']}: {c['reason']}")
     if result.get("simulated"):
-        say("These results are simulated: they come from the offline mock.")
+        say("These results are simulated: some or all come from the offline mock.")
     say(f"Release gate: {'PASS' if passed else 'FAIL'}")
     raise typer.Exit(0 if passed else 1)
 

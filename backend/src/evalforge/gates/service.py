@@ -39,7 +39,7 @@ def run_gate(
         baseline_config_id=baseline.config_id if baseline else None,
         passed=decision.passed,
         checks=[c.model_dump() for c in decision.checks],
-        simulated=summary.simulated,
+        simulated=summary.simulated or bool(comparison and comparison.simulated),
     )
     db.add(result)
     db.flush()

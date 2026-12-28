@@ -3,6 +3,7 @@
 import re
 from collections.abc import Set
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 _SECRET_FIELD = re.compile(
     r"api[_-]?key|passw(or)?d|secret|authorization|credential|private[_-]?key|cookie"
@@ -10,18 +11,19 @@ _SECRET_FIELD = re.compile(
     re.IGNORECASE,
 )
 _SECRET_TEXT = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----"
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
     r"|\bBearer\s+\S+"
     r"|\bsk-[A-Za-z0-9_-]{16,}"
     r"|\bAIza[A-Za-z0-9_-]{30,}"
     r"|\bgh[pousr]_[A-Za-z0-9]{20,}"
     r"|\bAKIA[A-Z0-9]{16}\b"
     r"|\bef_[A-Za-z0-9_-]{20,}"
-    r"|\beyJ[\w-]+\.[\w-]+\.[\w-]+"
+    r"|(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]+"
     r"|\b(?:api[_-]?key|password|passwd|secret|access_token)\b[\"']?\s*[:=]\s*\S+",
     re.IGNORECASE | re.DOTALL,
 )
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# The look-behind keeps this fast: without it, a long run of letters is scanned again from every letter.
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _CARD = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
 _PHONE = re.compile(
     r"(?<![\w+-])(?:(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]\d{3}[ .-]\d{4}|\+\d{8,15})(?![\w-])"
@@ -45,6 +47,15 @@ def redact_text(text: str) -> str:
     text = _EMAIL.sub("[REDACTED:email]", text)
     text = _CARD.sub(_card, text)
     return _PHONE.sub("[REDACTED:phone]", text)
+
+
+def url_has_secret(url: str) -> bool:
+    """True if a URL carries a user name, a password or a key in its query."""
+    parts = urlsplit(url)
+    names = [name for name, _ in parse_qsl(parts.query, keep_blank_values=True)]
+    return "@" in parts.netloc or any(
+        _SECRET_FIELD.search(n) or n.lower() in ("key", "sig", "signature") for n in names
+    )
 
 
 def has_secret(value: Any) -> bool:

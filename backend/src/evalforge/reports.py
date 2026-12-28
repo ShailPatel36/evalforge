@@ -25,12 +25,16 @@ def render_report(
     return _markdown(view, summary, comparison, decision)
 
 
+def _simulated(summary: RunSummary, comparison: Comparison | None) -> bool:
+    return summary.simulated or bool(comparison and comparison.simulated)
+
+
 def _json(
     view: RunView, summary: RunSummary, comparison: Comparison | None, decision: GateDecision | None
 ) -> str:
     body = {
         "run_id": str(view.run_id),
-        "simulated": summary.simulated,
+        "simulated": _simulated(summary, comparison),
         "provenance": view.provenance,
         "summary": summary.model_dump(mode="json"),
         "comparison": comparison.model_dump(mode="json") if comparison else None,
@@ -110,7 +114,7 @@ def _markdown(
     view: RunView, summary: RunSummary, comparison: Comparison | None, decision: GateDecision | None
 ) -> str:
     lines = ["# EvalForge report", ""]
-    if summary.simulated:
+    if _simulated(summary, comparison):
         lines += [
             "> **Simulated.** An offline mock produced some or all of these results. They show how the",
             "> tool works, not how good a real model is.",

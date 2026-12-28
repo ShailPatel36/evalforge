@@ -90,6 +90,9 @@ class Judge(Evaluator):
         sections = self.sections(case, response)
         if isinstance(sections, str):
             return not_applicable(sections)
+        return self.judge(sections, response)
+
+    def judge(self, sections: dict[str, str], response: AdapterResponse) -> EvalOutcome:
         if not (response.output or "").strip():
             return EvalOutcome(
                 status="fail",
@@ -155,10 +158,18 @@ class Groundedness(Judge):
     rubric_file = "groundedness.md"
 
     def sections(self, case: CaseIn, response: AdapterResponse) -> dict[str, str] | str:
-        context = _context(case, response)
-        if not context:
-            return "There is no retrieved text, tool result or reference evidence to check against"
-        return {"question": case.input, "context": context}
+        return {"question": case.input, "context": _context(case, response)}
+
+    def judge(self, sections: dict[str, str], response: AdapterResponse) -> EvalOutcome:
+        if sections["context"] or not (response.output or "").strip():
+            return super().judge(sections, response)
+        # Not "not applicable": that would hide an app whose search stopped returning anything.
+        return EvalOutcome(
+            status="error",
+            score=None,
+            rationale="There is no retrieved text, tool result or reference evidence to check against",
+            judge_cost_usd=Decimal(0),
+        )
 
 
 class Relevance(Judge):

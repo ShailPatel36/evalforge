@@ -300,3 +300,94 @@ def test_app_gets_the_metadata_without_grading_hints(db, project, deps):
     run = make_run(db, project, cases=make_cases(1, metadata=meta))
     execute_run(run.id, deps(Spy()))
     assert seen == [{"channel": "email"}]
+
+
+class OneOdd(App):
+    """Like App, but the third reply carries something strange."""
+
+    def __init__(self, **odd):
+        super().__init__()
+        self.odd = odd
+
+    def invoke(self, case, timeout_s):
+        self.response = self.odd if case.case_id == "c002" else {}
+        return super().invoke(case, timeout_s)
+
+
+@pytest.mark.parametrize("tokens", [10**20, 10**15])
+def test_absurd_token_count_fails_one_case_not_the_run(db, project, deps, tokens):
+    run = make_run(db, project)
+    execute_run(run.id, deps(OneOdd(input_tokens=tokens)))
+    assert fresh(db, run).status == "completed"
+    progress = run_progress(db, run.id)
+    assert (progress["succeeded"], progress["app_failed"]) == (9, 1)
+
+
+def test_nul_in_a_judge_reply_does_not_fail_the_run(db, project, deps):
+    reply = '{"score": 1, "rationale": "a\\u0000b", "evidence": ["c\\u0000d"]}'
+    run = make_run(db, project)
+    execute_run(run.id, deps(App(), MockLLM(lambda prompt: reply)))
+    assert fresh(db, run).status == "completed" and len(results(db, run)) == 10 * len(EVALUATORS)
+
+
+def test_huge_number_in_an_answer_does_not_fail_the_run(db, project, deps):
+    config, cases = make_config(db, project, evaluators=["numeric_tolerance"]), make_cases(10)
+    for c in cases:
+        c.expected_output = "5 days"
+    run = make_run(db, project, cases=cases, config=config)
+    execute_run(run.id, deps(OneOdd(output="9" * 400)))
+    assert fresh(db, run).status == "completed"
+
+
+def test_result_the_database_refuses_fails_one_case_and_shows_no_sql(db, project, deps, monkeypatch):
+    from sqlalchemy.exc import DataError
+
+    from evalforge.runs import executor
+
+    real, seen = executor.store_outcome, []
+
+    def refuse_first(*args):
+        if not seen:
+            seen.append(1)
+            raise DataError("INSERT INTO secret_table", {"p": "private"}, Exception("too big"))
+        real(*args)
+
+    monkeypatch.setattr(executor, "store_outcome", refuse_first)
+    run = make_run(db, project)
+    execute_run(run.id, deps(App()))
+    assert fresh(db, run).status == "completed" and run_progress(db, run.id)["app_failed"] == 1
+    bad = db.scalars(select(RunCase).where(RunCase.status == "app_failed")).one()
+    assert bad.error_kind == "bad_response" and "INSERT" not in bad.error_message
+
+
+def test_database_crash_shows_no_sql_to_readers(db, project, deps, monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+
+    from evalforge.runs import executor
+
+    def broken(*args):
+        raise IntegrityError("INSERT INTO secret_table", {"p": "private"}, Exception("dup"))
+
+    monkeypatch.setattr(executor, "store_outcome", broken)
+    run = make_run(db, project)
+    execute_run(run.id, deps(App()))
+    done = fresh(db, run)
+    assert done.stop_reason == "internal_error"
+    assert "INSERT" not in done.error and "private" not in done.error
+
+
+def test_resume_with_a_different_judge_stops_instead_of_mixing(db, project, deps):
+    run = make_run(db, project)
+
+    def crash(n):
+        if n == 5:
+            raise SystemExit
+
+    with pytest.raises(SystemExit):
+        execute_run(run.id, deps(App(crash)))
+    other = MockLLM(mock_judge_reply)
+    other.model = "another-model"
+    execute_run(run.id, deps(App(), other))
+    done = fresh(db, run)
+    assert (done.status, done.stop_reason) == ("failed", "setup_error") and "judge_correctness" in done.error
+    assert run_progress(db, run.id)["succeeded"] == 4

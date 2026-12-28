@@ -4,14 +4,14 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from evalforge.adapters.registry import AdapterSpec
+from evalforge.adapters.registry import AdapterSpec, RestSpec
 from evalforge.errors import InvalidInput
 from evalforge.evaluators.base import EvaluatorSpec
 from evalforge.evaluators.registry import build_evaluators
 from evalforge.llm.mock import MockLLM
 from evalforge.models import ExperimentConfig
 from evalforge.projects import require_writable
-from evalforge.tracing.redact import has_secret
+from evalforge.tracing.redact import has_secret, url_has_secret
 from evalforge.versioned import save_versioned
 
 
@@ -38,5 +38,7 @@ def save_config(db: Session, project_id: uuid.UUID, cfg: ConfigIn) -> Experiment
     body = cfg.model_dump(mode="json")
     if has_secret(body):
         raise InvalidInput("The config contains a secret. Name an environment variable in auth_env instead.")
+    if isinstance(cfg.adapter, RestSpec) and url_has_secret(cfg.adapter.url):
+        raise InvalidInput("The adapter URL contains a credential. Use auth_env to send one instead.")
     build_evaluators(cfg.evaluators, MockLLM(str))  # checks names and settings; nothing is called
     return save_versioned(db, ExperimentConfig, project_id, cfg.name, body)

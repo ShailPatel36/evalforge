@@ -69,3 +69,18 @@ def test_baseline_from_another_project_is_not_found(db, project, runs):
     policy = save_policy(db, project.id, POLICY)
     with pytest.raises(NotFound):
         run_gate(db, runs[0].id, foreign.id, policy.id)
+
+
+def test_critical_cases_left_out_by_a_case_limit_fail_the_gate(db, project):
+    cases = make_cases(12)
+    cases[-1].tags = ["critical"]
+    run = make_run(db, project, cases=cases, case_limit=11)
+    settings = get_settings()
+    execute_run(
+        run.id, ExecutorDeps(session_factory(), settings, default_llm(settings, None), lambda s, t: App())
+    )
+    db.expire_all()
+    rules = POLICY.model_copy(update={"min_coverage": 0.9, "max_regression_points": None})
+    result = run_gate(db, run.id, None, save_policy(db, project.id, rules).id)
+    failed = [c for c in result.checks if c["status"] != "pass"]
+    assert [c["name"] for c in failed] == ["critical_cases"] and "c011" in failed[0]["reason"]

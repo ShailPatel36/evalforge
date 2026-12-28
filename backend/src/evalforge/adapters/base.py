@@ -2,13 +2,14 @@
 
 import time
 from collections.abc import Callable
-from typing import Any, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol
 
-from pydantic import AwareDatetime, BaseModel, Field, NonNegativeFloat, NonNegativeInt, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, NonNegativeFloat, model_validator
 
 from evalforge.storable import storable
 
 SpanKind = Literal["llm", "retrieval", "tool", "agent", "other"]
+TokenCount = Annotated[int, Field(ge=0, le=1_000_000_000)]
 ErrorKind = Literal["timeout", "rate_limited", "unavailable", "bad_response", "app_error"]
 _RETRYABLE = {"timeout", "rate_limited", "unavailable"}
 
@@ -50,8 +51,8 @@ class AdapterResponse(BaseModel):
     output: str | None
     retrieved: list[RetrievedChunk] = []
     tool_calls: list[ToolCall] = []
-    input_tokens: NonNegativeInt | None = None
-    output_tokens: NonNegativeInt | None = None
+    input_tokens: TokenCount | None = None
+    output_tokens: TokenCount | None = None
     model: str | None = None
     latency_ms: NonNegativeFloat | None = None  # None: the caller's measured time is used
     spans: list[SpanIn] = []

@@ -6,7 +6,7 @@ from typing import Literal
 import numpy as np
 from pydantic import BaseModel
 
-from evalforge.analysis.metrics import CaseView, RunView, percentile
+from evalforge.analysis.metrics import CaseView, RunView, is_simulated, percentile
 from evalforge.errors import InvalidInput
 
 Verdict = Literal["improved", "regressed", "inconclusive", "unavailable"]
@@ -55,6 +55,8 @@ class Comparison(BaseModel):
     metrics: list[MetricDelta]
     regressions: list[Regression]
     p95_ratio: float | None
+    latency_pairs: int
+    simulated: bool  # true if either run is
 
 
 def _unavailable(name: str, note: str) -> MetricDelta:
@@ -161,8 +163,13 @@ def compare(baseline: RunView, candidate: RunView, resamples: int = 2000, seed: 
                 drop = (was.score or 0.0) - (now.score or 0.0)
                 regressions.append(_regression(b, c, name, drop, now.rationale))
 
-    base_p95 = percentile([b.latency_ms for b, _ in pairs if b.latency_ms is not None], 95)
-    cand_p95 = percentile([c.latency_ms for _, c in pairs if c.latency_ms is not None], 95)
+    timed = [
+        (b.latency_ms, c.latency_ms)
+        for b, c in pairs
+        if b.latency_ms is not None and c.latency_ms is not None
+    ]
+    base_p95 = percentile([b for b, _ in timed], 95)
+    cand_p95 = percentile([c for _, c in timed], 95)
     return Comparison(
         baseline_run_id=baseline.run_id,
         candidate_run_id=candidate.run_id,
@@ -172,4 +179,6 @@ def compare(baseline: RunView, candidate: RunView, resamples: int = 2000, seed: 
         metrics=metrics,
         regressions=sorted(regressions, key=lambda r: (not r.critical, -r.drop, r.case_id, r.evaluator)),
         p95_ratio=cand_p95 / base_p95 if base_p95 and cand_p95 is not None else None,
+        latency_pairs=len(timed),
+        simulated=is_simulated(baseline) or is_simulated(candidate),
     )

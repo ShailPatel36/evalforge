@@ -60,3 +60,13 @@ def test_markdown_cells_cannot_break_the_table():
 def test_report_without_a_baseline_or_gate():
     for fmt in ("json", "csv", "markdown"):
         assert render_report(CAND, summarize(CAND), None, None, fmt)
+
+
+def test_real_candidate_against_a_simulated_baseline_is_labelled():
+    base = view(many("p" * 12))
+    for c in base.cases:
+        c.simulated = True
+    v = view(many("p" * 12))
+    s, comparison = summarize(v), compare(base, v)
+    assert "Simulated" in render_report(v, s, comparison, None, "markdown")
+    assert json.loads(render_report(v, s, comparison, None, "json"))["simulated"] is True

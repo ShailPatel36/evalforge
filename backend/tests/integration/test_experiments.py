@@ -55,3 +55,23 @@ def test_archived_project_rejects_a_config(db, project):
     archive_project(db, project.id)
     with pytest.raises(Conflict):
         save_config(db, project.id, CFG)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://svc:hunter2pass@shop.test/ask",
+        "https://hunter2pass@shop.test/ask",
+        "https://shop.test/ask?token=hunter2pass",
+        "https://shop.test/ask?a=1&key=hunter2pass",
+    ],
+)
+def test_credential_in_an_adapter_url_is_rejected(db, project, url):
+    with pytest.raises(InvalidInput) as e:
+        save_config(db, project.id, changed(adapter={"type": "rest", "url": url}))
+    assert "hunter2pass" not in e.value.message
+
+
+def test_ordinary_adapter_url_is_accepted(db, project):
+    url = "https://shop.test/ask?tokens=5&lang=en"
+    assert save_config(db, project.id, changed(adapter={"type": "rest", "url": url})).version == 1

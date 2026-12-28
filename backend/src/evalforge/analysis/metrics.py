@@ -56,6 +56,7 @@ class RunView(BaseModel):
     dataset_cases: int
     evaluator_versions: dict[str, str]
     cases: list[CaseView]
+    not_run: dict[str, list[str]] = {}  # dataset cases this run left out, with their tags
     provenance: dict[str, Any]
 
 
@@ -148,8 +149,12 @@ def summarize(view: RunView, tag: str | None = None) -> RunSummary:
         avg_app_cost_usd=total / len(answered) if total is not None else None,
         judge_cost_usd=sum((r.judge_cost_usd for r in results if r.judge_cost_usd), Decimal(0)),
         by_tag={t: TagSlice(cases_total=len(s), evaluators=_metrics(s, names)) for t, s in slices.items()},
-        simulated=any(c.simulated for c in cases) or any(r.simulated for r in results),
+        simulated=is_simulated(view),
     )
+
+
+def is_simulated(view: RunView) -> bool:
+    return any(c.simulated or any(r.simulated for r in c.results.values()) for c in view.cases)
 
 
 def load_run_view(db: Session, run_id: uuid.UUID, project_id: uuid.UUID | None = None) -> RunView:
@@ -183,6 +188,12 @@ def load_run_view(db: Session, run_id: uuid.UUID, project_id: uuid.UUID | None =
         .where(RunCase.run_id == run_id)
         .order_by(RunCase.case_id)
     )
+    left_out = db.execute(
+        select(Case.case_id, Case.tags).where(
+            Case.version_id == version.id,
+            Case.id.not_in(select(RunCase.case_pk).where(RunCase.run_id == run_id)),
+        )
+    )
     return RunView(
         run_id=run.id,
         status=run.status,
@@ -207,6 +218,7 @@ def load_run_view(db: Session, run_id: uuid.UUID, project_id: uuid.UUID | None =
             )
             for c, tags in rows
         ],
+        not_run={case_id: tags for case_id, tags in left_out},
         provenance={
             "dataset": {
                 "name": db.get_one(Dataset, version.dataset_id).name,

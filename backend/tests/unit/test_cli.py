@@ -152,3 +152,10 @@ def test_import_with_bad_rows_saves_nothing(monkeypatch, policy, capsys):
     handler, calls = import_api([{"row": 2, "field": "input", "message": "Field required"}])
     assert run(monkeypatch, handler, "import", policy, "--dataset", "d") == 1
     assert "row 2" in capsys.readouterr().err and calls[-1].endswith("import-preview")
+
+
+@pytest.mark.parametrize("simulated", [True, False])
+def test_compare_says_when_results_are_simulated(monkeypatch, capsys, simulated):
+    body = {"paired_cases": 1, "excluded": [], "metrics": [], "regressions": [], "simulated": simulated}
+    assert run(monkeypatch, lambda r: httpx.Response(200, json=body), "compare", A, B) == 0
+    assert ("simulated" in capsys.readouterr().out) is simulated

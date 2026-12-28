@@ -38,7 +38,8 @@ that the tool works, not how good any model is.
    `POST /projects/{id}/api-keys`. Interactive API docs are at http://127.0.0.1:8020/docs.
 2. Give your app an endpoint that takes `{"case_id", "input", "metadata"}` and returns at least `{"output": "..."}`.
    It can also return `retrieved`, `tool_calls`, `input_tokens`, `output_tokens`, `model` and `spans`.
-3. Add its host to `EVALFORGE_REST_ALLOWED_HOSTS`, for example `["host.docker.internal"]`.
+3. Copy `.env.example` to `.env`. Set `EVALFORGE_REST_ALLOWED_HOSTS=["host.docker.internal"]` to reach an app on your
+   own computer, and `MY_APP_TOKEN` if your app needs a bearer token. Then run `docker compose up -d` again.
 4. Write a config like [demo/configs/good.json](demo/configs/good.json) with
    `"adapter": {"type": "rest", "url": "...", "auth_env": "MY_APP_TOKEN"}`.
 5. Use the command line, in CI or by hand:
@@ -62,7 +63,10 @@ evalforge gate --candidate $RUN --baseline $BASELINE --policy policy.json --repo
   are counted separately, and both lower coverage.
 - **Comparisons** pair the same cases and give a 95% bootstrap interval. If it includes zero, or there are fewer than
   10 pairs, the verdict is "inconclusive".
-- **The gate fails closed:** a required number that is missing fails the release.
+- **Groundedness needs evidence.** If the app returns no documents or tool results and the case has none, that is an
+  evaluation error, so a broken search cannot hide.
+- **The gate fails closed:** a required number that is missing fails the release. So do critical cases that were never
+  run, and a baseline that covers too few of the candidate's cases.
 
 ## Using Gemini as the judge
 

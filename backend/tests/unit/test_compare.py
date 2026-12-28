@@ -84,3 +84,11 @@ def test_latency_ratio_uses_paired_cases():
     base = view([case("a", latency=100), case("b", latency=9000)])
     cand = view([case("a", latency=110), case("b", status="app_failed")])
     assert compare(base, cand).p95_ratio == pytest.approx(1.1)
+
+
+def test_comparison_is_simulated_if_either_run_is():
+    real, mock = view(many("pp")), view(many("pp"))
+    for c in mock.cases:
+        c.simulated = True
+    assert not compare(real, real).simulated
+    assert compare(mock, real).simulated and compare(real, mock).simulated

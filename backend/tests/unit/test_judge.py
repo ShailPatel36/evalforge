@@ -106,10 +106,10 @@ def test_quota_is_not_swallowed():
         judge("judge_correctness", ScriptedLLM(QuotaExhausted("day"))).evaluate(CASE, answer("x"))
 
 
-def test_groundedness_without_context_is_not_applicable():
-    assert (
-        judge("judge_groundedness", ScriptedLLM(GOOD)).evaluate(CASE, answer("x")).status == "not_applicable"
-    )
+def test_groundedness_without_evidence_is_an_error_so_a_broken_search_cannot_hide():
+    llm = ScriptedLLM(GOOD)
+    out = judge("judge_groundedness", llm).evaluate(CASE, answer("x"))
+    assert (out.status, out.score, out.judge_cost_usd) == ("error", None, 0) and llm.calls == 0
 
 
 def test_groundedness_sees_documents_and_tool_results():
@@ -179,3 +179,9 @@ def test_mock_relevance(mock_llm):
     ev = judge("judge_relevance", mock_llm)
     assert ev.evaluate(CASE, answer("A refund arrives soon")).status == "pass"
     assert ev.evaluate(CASE, answer("Our shoes are blue")).status == "fail"
+
+
+def test_groundedness_of_an_empty_answer_fails_even_without_evidence():
+    llm = ScriptedLLM(GOOD)
+    out = judge("judge_groundedness", llm).evaluate(CASE, answer(None))
+    assert out.status == "fail" and llm.calls == 0

@@ -15,6 +15,7 @@ import structlog
 from pydantic import TypeAdapter
 from sqlalchemy import Engine, func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DataError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from evalforge.adapters.base import (
@@ -27,7 +28,7 @@ from evalforge.adapters.base import (
 )
 from evalforge.adapters.registry import AdapterSpec, MockSpec, PythonSpec, RestSpec
 from evalforge.datasets.service import to_case_in
-from evalforge.errors import EvalForgeError, InfraError
+from evalforge.errors import EvalForgeError, InfraError, InvalidInput
 from evalforge.evaluators.base import GRADING_KEYS, EvalOutcome, Evaluator, EvaluatorSpec
 from evalforge.evaluators.judge import Judge
 from evalforge.evaluators.registry import build_evaluators, ensure_version
@@ -36,6 +37,7 @@ from evalforge.llm.pricing import estimate_cost
 from evalforge.models import Case, EvaluationResult, ExperimentConfig, Project, Run, RunCase
 from evalforge.runs.service import FINISHED, RunLimits, skip_unfinished
 from evalforge.settings import Settings
+from evalforge.storable import storable
 from evalforge.tracing.redact import redact
 from evalforge.tracing.schema import TraceIn
 from evalforge.tracing.service import ingest_trace
@@ -79,6 +81,13 @@ class _Spend:
         with self.lock:
             self.usd += usd
             self.tokens += tokens
+
+
+def _describe(exc: BaseException) -> str:
+    """Database errors quote the SQL and its values, so readers of the API get only the kind of error."""
+    if isinstance(exc, SQLAlchemyError):
+        return f"Database problem: {type(exc).__name__}. The worker's log has the details."
+    return f"{type(exc).__name__}: {exc}"
 
 
 def lock_key(run_id: uuid.UUID) -> int:
@@ -176,7 +185,7 @@ def execute_run(run_id: uuid.UUID, deps: ExecutorDeps) -> None:
             stop.set("setup_error", exc.message)
         except Exception as exc:
             log.exception("run_crashed", run_id=str(run_id))
-            stop.set("internal_error", f"{type(exc).__name__}: {exc}")
+            stop.set("internal_error", _describe(exc))
         _finish(run_id, deps, stop)
 
 
@@ -210,6 +219,7 @@ class _RunJob:
             self.suite: list[tuple[uuid.UUID, Evaluator]] = [
                 (ensure_version(db, run.project_id, e).id, e) for e in build_evaluators(specs, deps.llm)
             ]
+            self._refuse_mixed_evaluators(db)
             run.pricing_version = estimate_cost(None, None, None).pricing_version
             app = db.execute(
                 select(
@@ -224,6 +234,20 @@ class _RunJob:
                 )
             )
             self.spend = _Spend(Decimal(app[0]) + Decimal(judged or 0), int(app[1]))
+
+    def _refuse_mixed_evaluators(self, db: Session) -> None:
+        """A resumed run must score the rest as it scored the start, or its numbers mean nothing."""
+        used = db.execute(
+            select(EvaluationResult.evaluator_version_id, EvaluationResult.name)
+            .where(EvaluationResult.run_id == self.run_id)
+            .distinct()
+        )
+        current = {version_id for version_id, _ in self.suite}
+        if changed := sorted({name for version_id, name in used if version_id not in current}):
+            raise InvalidInput(
+                f"The run started with a different version of {', '.join(changed)}, for example another "
+                "judge model. Start a new run instead."
+            )
 
     def execute(self) -> None:
         with self.deps.session_factory() as db:
@@ -242,7 +266,7 @@ class _RunJob:
             if not self._should_stop():
                 self._case(run_case_id)
         except BaseException as exc:
-            self.stop.set("internal_error", f"{type(exc).__name__}: {exc}")
+            self.stop.set("internal_error", _describe(exc))
             raise
 
     def _should_stop(self) -> bool:
@@ -317,7 +341,12 @@ class _RunJob:
                     "cost_unknown", "A cost ceiling is set but this case's cost cannot be estimated"
                 )
 
-        self._save(run_case_id, case.input, started_at, elapsed_ms, response, failure, app_cost, outcomes)
+        try:
+            self._save(run_case_id, case.input, started_at, elapsed_ms, response, failure, app_cost, outcomes)
+        except DataError:
+            log.warning("reply_not_storable", run_case_id=str(run_case_id), exc_info=True)
+            failure = AdapterError("bad_response", "The app's reply has a value that cannot be stored")
+            self._save(run_case_id, case.input, started_at, elapsed_ms, None, failure, None, [])
 
     def _save(
         self,
@@ -357,8 +386,8 @@ class _RunJob:
             for version_id, evaluator, outcome in outcomes:
                 clean = outcome.model_copy(
                     update={
-                        "rationale": redact(outcome.rationale),
-                        "evidence": redact(outcome.evidence, self.redact_fields),
+                        "rationale": redact(storable(outcome.rationale)),
+                        "evidence": redact(storable(outcome.evidence), self.redact_fields),
                     }
                 )
                 store_outcome(db, run_case, version_id, evaluator.name, clean)

@@ -65,3 +65,17 @@ def test_original_is_not_changed():
     value = {"q": ["ana@example.com"]}
     redact(value)
     assert value == {"q": ["ana@example.com"]}
+
+
+def test_long_text_is_redacted_in_linear_time():
+    import time
+
+    for text in ("a" * 300_000, "a." * 150_000, "-eyJ" * 75_000, "-----BEGIN PRIVATE KEY-----" * 10_000):
+        started = time.perf_counter()
+        redact(text)
+        assert time.perf_counter() - started < 2, text[:12]
+
+
+def test_email_with_a_very_long_name_and_a_cut_off_key_are_redacted():
+    assert "a@" not in redact("x " + "a" * 100 + "@example.com")
+    assert "MIIB" not in redact("-----BEGIN PRIVATE KEY-----\nMIIBsecret")

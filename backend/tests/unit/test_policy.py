@@ -132,3 +132,58 @@ def test_demo_policy_has_the_prd_limits():
     assert p.min_pass_rate["judge_correctness"] == 0.85 and p.min_pass_rate["judge_groundedness"] == 0.90
     assert (p.max_regression_points, p.max_p95_ratio) == (3, 1.2)
     assert (p.max_eval_error_rate, p.min_coverage, p.forbid_tool_violations) == (0.02, 0.95, True)
+
+
+def test_policy_without_pass_rates_still_checks_regression_coverage_and_errors():
+    p = policy(min_pass_rate={}, max_regression_points=3)
+    base = view(many("p" * 20))
+    assert decide(p, view(many("p" * 20)), base).passed
+    assert not decide(p, view(many("f" * 20)), base).passed
+    assert not decide(p, view([case(f"c{i:03}", status="app_failed") for i in range(20)]), base).passed
+    assert not decide(p, view(many("p" * 20))).passed
+    assert not decide(policy(min_pass_rate={}), view(many("p" * 10 + "e" * 10))).passed
+
+
+def test_dropping_an_evaluator_the_baseline_had_fails_a_regression_limit():
+    p = policy(min_pass_rate={}, max_regression_points=3)
+    cand = view(many("p" * 20, name="judge_relevance"), names=("judge_relevance",))
+    d = decide(p, cand, view(many("p" * 20)))
+    assert check(d, f"max_regression_points:{EVALUATOR}").status == "unavailable"
+
+
+def test_app_that_never_answered_fails_even_the_loosest_policy():
+    p = policy(min_pass_rate={}, min_coverage=0, max_eval_error_rate=1)
+    assert not decide(p, view([case(f"c{i}", status="app_failed") for i in range(20)])).passed
+
+
+def test_critical_case_that_was_never_run_fails():
+    cand = view(many("p" * 95), dataset_cases=100, not_run={"k1": ["critical"], "k2": ["other"]})
+    c = check(decide(POLICY, cand), "critical_cases")
+    assert c.status == "fail" and "k1" in c.reason and "k2" not in c.reason
+
+
+def test_custom_critical_tag_that_matches_nothing_fails():
+    cand = view([*many("p" * 20), case("k", "fail", tags=["critical"])])
+    assert check(decide(policy(critical_tag="Critical"), cand), "critical_cases").status == "unavailable"
+    assert "No case" in check(decide(POLICY, view(many("p" * 20))), "critical_cases").reason
+
+
+@pytest.mark.parametrize(
+    "baseline",
+    [
+        view(many("p"), dataset_cases=100),
+        view([*many("p" * 5), *(case(f"c{i:03}", status="app_failed") for i in range(5, 100))]),
+    ],
+)
+def test_baseline_that_covers_few_cases_cannot_hide_a_regression(baseline):
+    p = policy(max_regression_points=3, max_p95_ratio=1.2, min_pass_rate={EVALUATOR: 0.5})
+    d = decide(p, view(many("p" * 86 + "f" * 14)), baseline)
+    assert check(d, f"max_regression_points:{EVALUATOR}").status == "unavailable"
+    assert check(d, "max_p95_ratio").status == "unavailable"
+
+
+def test_a_handful_of_pairs_is_not_enough_when_more_cases_were_scored():
+    p = policy(max_regression_points=3, min_coverage=0, min_pass_rate={EVALUATOR: 0.5})
+    d = decide(p, view(many("p" * 86 + "f" * 14)), view(many("p" * 9), dataset_cases=100))
+    assert check(d, f"max_regression_points:{EVALUATOR}").status == "unavailable"
+    assert decide(p, view(many("p" * 5)), view(many("p" * 5))).passed

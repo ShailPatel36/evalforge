@@ -11,6 +11,7 @@ x-backend: &backend
     EVALFORGE_GEMINI_MODEL: ${EVALFORGE_GEMINI_MODEL:-gemini-3.5-flash-lite}
     EVALFORGE_LLM_RPM: ${EVALFORGE_LLM_RPM:-10}
     EVALFORGE_LLM_RPD: ${EVALFORGE_LLM_RPD:-20}
+    EVALFORGE_REST_ALLOWED_HOSTS: "${EVALFORGE_REST_ALLOWED_HOSTS:-[]}"
     EVALFORGE_CALLABLE_ALLOWLIST: >-
       ["demo.support_assistant.app:answer_good", "demo.support_assistant.app:answer_weak",
       "demo.support_assistant.app:answer_fixed"]
@@ -36,6 +37,9 @@ services:
   worker:
     <<: *backend
     command: ["python", "-m", "evalforge.runs.worker"]
+    # Gives the worker your app's credentials. The settings below win over the same names in .env.
+    env_file: [{ path: .env, required: false }]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       <<: *env
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}

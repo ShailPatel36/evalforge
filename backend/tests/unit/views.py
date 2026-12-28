@@ -39,7 +39,14 @@ def case(
 
 
 def view(
-    cases, *, names=(EVALUATOR,), status="completed", dataset=DATASET, dataset_cases=None, versions=None
+    cases,
+    *,
+    names=(EVALUATOR,),
+    status="completed",
+    dataset=DATASET,
+    dataset_cases=None,
+    versions=None,
+    not_run=None,
 ):
     cases = [case(c) if isinstance(c, str) else c for c in cases]
     return RunView(
@@ -49,6 +56,7 @@ def view(
         dataset_cases=len(cases) if dataset_cases is None else dataset_cases,
         evaluator_versions=versions or {n: "v1" for n in names},
         cases=cases,
+        not_run=not_run or {},
         provenance={"config": "cfg v1"},
     )
 

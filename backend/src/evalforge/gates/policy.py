@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from evalforge.analysis.compare import Comparison
+from evalforge.analysis.compare import MIN_PAIRS, Comparison
 from evalforge.analysis.metrics import RunSummary, RunView
 
 Rate = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
@@ -52,8 +52,9 @@ def _limit(name: str, actual: float | None, limit: float, *, at_least: bool, mis
 
 
 def critical_failures(view: RunView, policy: PolicyIn) -> list[str]:
-    """Critical cases that were not answered, not scored, or failed any evaluator that applies to them."""
-    return [
+    """Critical cases that were never run, not answered, not scored, or failed an evaluator that applies."""
+    never_run = [case_id for case_id, tags in view.not_run.items() if policy.critical_tag in tags]
+    return never_run + [
         c.case_id
         for c in view.cases
         if policy.critical_tag in c.tags
@@ -65,6 +66,31 @@ def critical_failures(view: RunView, policy: PolicyIn) -> list[str]:
             )
         )
     ]
+
+
+def _evaluators_to_check(policy: PolicyIn, candidate: RunSummary, comparison: Comparison | None) -> list[str]:
+    """The evaluators the policy names. If it names none, every one used in either run that applies."""
+    if policy.min_pass_rate:
+        return list(policy.min_pass_rate)
+    names = set(candidate.evaluators) | {m.name for m in (comparison.metrics if comparison else [])}
+    return sorted(
+        n
+        for n in names
+        if n not in candidate.evaluators or candidate.evaluators[n].not_applicable < candidate.cases_total
+    )
+
+
+def _critical_check(policy: PolicyIn, candidate: RunSummary, failed: list[str]) -> Check:
+    check = Check(name="critical_cases", status="pass", actual=len(failed), limit=0, reason="")
+    if failed:
+        check.status, check.reason = "fail", f"Did not pass: {', '.join(failed[:20])}"
+    elif policy.critical_tag in candidate.by_tag:
+        check.reason = "No critical case failed"
+    else:
+        check.reason = f"No case has the tag '{policy.critical_tag}'"
+        if policy.critical_tag != PolicyIn.model_fields["critical_tag"].default:
+            check.status, check.actual = "unavailable", None  # most likely a misspelled tag
+    return check
 
 
 def evaluate_policy(
@@ -84,23 +110,27 @@ def evaluate_policy(
         ),
         _limit(
             "dataset_coverage",
-            candidate.cases_total / candidate.dataset_cases if candidate.dataset_cases else None,
+            candidate.succeeded / candidate.dataset_cases if candidate.succeeded else None,
             policy.min_coverage,
             at_least=True,
-            missing="The dataset has no cases",
+            missing="The app answered no cases",
         ),
     ]
-    for name, minimum in policy.min_pass_rate.items():
+    names = _evaluators_to_check(policy, candidate, comparison)
+    for name in names:
         metric = candidate.evaluators.get(name)
         missing = f"{name} has no scored cases in this run"
+        if name in policy.min_pass_rate:
+            checks.append(
+                _limit(
+                    f"min_pass_rate:{name}",
+                    metric.pass_rate if metric else None,
+                    policy.min_pass_rate[name],
+                    at_least=True,
+                    missing=missing,
+                )
+            )
         checks += [
-            _limit(
-                f"min_pass_rate:{name}",
-                metric.pass_rate if metric else None,
-                minimum,
-                at_least=True,
-                missing=missing,
-            ),
             _limit(
                 f"min_coverage:{name}",
                 metric.coverage if metric else None,
@@ -116,7 +146,7 @@ def evaluate_policy(
                 missing=missing,
             ),
         ]
-    checks += _baseline_checks(policy, comparison)
+    checks += _baseline_checks(policy, names, candidate, comparison)
     if policy.max_avg_cost_usd is not None:
         average = candidate.avg_app_cost_usd
         checks.append(
@@ -139,20 +169,20 @@ def evaluate_policy(
                 missing="The forbidden_tools evaluator scored no cases in this run",
             )
         )
-    failed = critical_failures
-    checks.append(
-        Check(
-            name="critical_cases",
-            status="fail" if failed else "pass",
-            actual=len(failed),
-            limit=0,
-            reason=f"Did not pass: {', '.join(failed[:20])}" if failed else "No critical case failed",
-        )
-    )
+    checks.append(_critical_check(policy, candidate, critical_failures))
     return GateDecision(passed=all(c.status == "pass" for c in checks), checks=checks)
 
 
-def _baseline_checks(policy: PolicyIn, comparison: Comparison | None) -> list[Check]:
+def _too_few_pairs(pairs: int, scored: int, policy: PolicyIn) -> str | None:
+    """A baseline that covers only some of the cases could hide a regression in the others."""
+    if pairs < min(MIN_PAIRS, scored) or pairs < scored * policy.min_coverage - 1e-9:
+        return f"Only {pairs} of the candidate's {scored} cases can be compared with the baseline"
+    return None
+
+
+def _baseline_checks(
+    policy: PolicyIn, names: list[str], candidate: RunSummary, comparison: Comparison | None
+) -> list[Check]:
     if policy.max_regression_points is None and policy.max_p95_ratio is None:
         return []
     checks = []
@@ -169,10 +199,24 @@ def _baseline_checks(policy: PolicyIn, comparison: Comparison | None) -> list[Ch
     no_baseline = "No baseline run was given"
     if policy.max_regression_points is not None:
         deltas = {m.name: m for m in comparison.metrics} if comparison else {}
-        for name in policy.min_pass_rate:
+        if not names:
+            checks.append(
+                _limit(
+                    "max_regression_points",
+                    None,
+                    -policy.max_regression_points,
+                    at_least=True,
+                    missing="No evaluator scored any case",
+                )
+            )
+        for name in names:
             m = deltas.get(name)
             change = m.delta * 100 if m and m.delta is not None else None
             why = m.note if m else no_baseline if comparison is None else f"{name} was not compared"
+            metric = candidate.evaluators.get(name)
+            few = _too_few_pairs(m.pairs, metric.passed + metric.failed, policy) if m and metric else None
+            if few and change is not None:
+                change, why = None, few
             checks.append(
                 _limit(
                     f"max_regression_points:{name}",
@@ -183,13 +227,18 @@ def _baseline_checks(policy: PolicyIn, comparison: Comparison | None) -> list[Ch
                 )
             )
     if policy.max_p95_ratio is not None:
+        ratio = comparison.p95_ratio if comparison else None
+        why = "No latency to compare" if comparison else no_baseline
+        few = _too_few_pairs(comparison.latency_pairs, candidate.succeeded, policy) if comparison else None
+        if few and ratio is not None:
+            ratio, why = None, few
         checks.append(
             _limit(
                 "max_p95_ratio",
-                comparison.p95_ratio if comparison else None,
+                ratio,
                 policy.max_p95_ratio,
                 at_least=False,
-                missing="No latency to compare" if comparison else no_baseline,
+                missing=why,
             )
         )
     return checks
