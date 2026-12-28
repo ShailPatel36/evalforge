@@ -2,9 +2,10 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint, func
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Numeric, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import Text
@@ -12,6 +13,7 @@ from sqlalchemy.types import Text
 from evalforge.db import Base
 
 Json = JSONB(none_as_null=True)
+Money = Numeric(18, 9)
 
 
 def _one_of(column: str, *values: str) -> CheckConstraint:
@@ -126,3 +128,79 @@ class EvaluatorVersion(Owned, Base):
     name: Mapped[str] = mapped_column(Text)
     version: Mapped[str] = mapped_column(Text)
     definition: Mapped[dict[str, Any]] = mapped_column(Json)
+
+
+class ExperimentConfig(Owned, Base):
+    __tablename__ = "experiment_configs"
+    __table_args__ = (UniqueConstraint("project_id", "name", "version"),)
+
+    name: Mapped[str] = mapped_column(Text)
+    version: Mapped[int]
+    content_hash: Mapped[str] = mapped_column(Text)
+    body: Mapped[dict[str, Any]] = mapped_column(Json)
+
+
+class Run(Owned, Base):
+    __tablename__ = "runs"
+    __table_args__ = (
+        UniqueConstraint("project_id", "idempotency_key"),
+        _one_of("status", "queued", "running", "completed", "failed", "cancelled"),
+    )
+
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_versions.id"))
+    config_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("experiment_configs.id"))
+    limits: Mapped[dict[str, Any]] = mapped_column(Json)
+    idempotency_key: Mapped[str] = mapped_column(Text)
+    request_hash: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="queued", index=True)
+    stop_reason: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    cancel_requested: Mapped[bool] = mapped_column(default=False)
+    pricing_version: Mapped[str | None] = mapped_column(Text)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RunCase(Owned, Base):
+    __tablename__ = "run_cases"
+    __table_args__ = (
+        UniqueConstraint("run_id", "case_id"),
+        _one_of("status", "pending", "running", "succeeded", "app_failed", "skipped"),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"))
+    case_pk: Mapped[uuid.UUID] = mapped_column(ForeignKey("cases.id"))
+    case_id: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="pending")
+    output: Mapped[str | None] = mapped_column(Text)
+    response: Mapped[dict[str, Any] | None] = mapped_column(Json)
+    latency_ms: Mapped[float | None]
+    input_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    output_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    app_cost_usd: Mapped[Decimal | None] = mapped_column(Money)
+    error_kind: Mapped[str | None] = mapped_column(Text)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    trace_pk: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("traces.id"))
+    simulated: Mapped[bool] = mapped_column(default=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EvaluationResult(Owned, Base):
+    __tablename__ = "evaluation_results"
+    __table_args__ = (
+        UniqueConstraint("run_case_id", "evaluator_version_id"),
+        _one_of("status", "pass", "fail", "error", "not_applicable"),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), index=True)
+    run_case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("run_cases.id"))
+    evaluator_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evaluator_versions.id"))
+    name: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    score: Mapped[float | None]
+    rationale: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(Json)
+    judge_cost_usd: Mapped[Decimal | None] = mapped_column(Money)
+    judge_latency_ms: Mapped[float | None]
+    simulated: Mapped[bool]

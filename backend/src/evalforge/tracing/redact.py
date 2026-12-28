@@ -47,6 +47,15 @@ def redact_text(text: str) -> str:
     return _PHONE.sub("[REDACTED:phone]", text)
 
 
+def has_secret(value: Any) -> bool:
+    """True if a value holds a credential, by field name or by shape."""
+    if isinstance(value, str):
+        return _SECRET_TEXT.search(value) is not None
+    if isinstance(value, dict):
+        return any(_SECRET_FIELD.search(str(k)) or has_secret(v) for k, v in value.items())
+    return isinstance(value, list | tuple) and any(map(has_secret, value))
+
+
 def redact(value: Any, extra_fields: Set[str] = frozenset()) -> Any:
     """Return a redacted copy. `extra_fields` are lower-case field names to blank completely."""
     if isinstance(value, str):

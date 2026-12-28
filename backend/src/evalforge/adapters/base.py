@@ -85,7 +85,12 @@ def invoke_with_retry(
     attempt = 0
     while True:
         try:
-            return adapter.invoke(case, timeout_s)
+            started = time.perf_counter()
+            response = adapter.invoke(case, timeout_s)
+            if response.latency_ms is None:
+                # Only the attempt that worked: waiting between retries is our choice, not the app's speed.
+                response.latency_ms = (time.perf_counter() - started) * 1000
+            return response
         except AdapterError as exc:
             if not exc.retryable or attempt >= max_retries:
                 raise

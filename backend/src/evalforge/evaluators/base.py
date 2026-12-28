@@ -59,6 +59,10 @@ class Evaluator:
         raise NotImplementedError
 
 
+# Metadata that evaluators read. It gives the answer away, so it is never sent to the app.
+GRADING_KEYS = frozenset({"required_terms", "forbidden_terms", "forbidden_tools"})
+
+
 def case_list(case: CaseIn, key: str) -> list[str]:
     """A list from the case's metadata. A single text value counts as a list of one."""
     value = case.metadata.get(key, [])
