@@ -31,3 +31,6 @@ class RunQueue:
 
     def is_processing(self, run_id: uuid.UUID) -> bool:
         return self._redis.lpos(_PROCESSING, str(run_id)) is not None
+
+    def depth(self) -> int:
+        return int(self._redis.llen(_WAITING))

@@ -1,0 +1,76 @@
+import uuid
+
+import pytest
+
+from evalforge.projects import create_project
+from tests.integration.test_api import app, client, client_for, execute, ok, setup_run, start  # noqa: F401
+
+POLICY = {"name": "p", "min_pass_rate": {}, "max_eval_error_rate": 1, "min_coverage": 0}
+
+
+@pytest.fixture
+def theirs(client):  # noqa: F811
+    """One of everything, owned by the first project."""
+    body = setup_run(client)
+    run_id = ok(start(client, body), 202)["id"]
+    execute(run_id)
+    case = ok(client.get(f"/runs/{run_id}/cases"))["items"][0]
+    return {
+        "dataset": ok(client.get("/datasets"))["items"][0]["id"],
+        "version": body["dataset_version_id"],
+        "config": body["config_id"],
+        "run": run_id,
+        "case": case["run_case_id"],
+        "trace": case["trace_id"],
+        "policy": ok(client.post("/gate-policies", json=POLICY), 201)["id"],
+    }
+
+
+@pytest.fixture
+def intruder(app, db, client):  # noqa: F811
+    return client_for(app, db, create_project(db, "Other", "dev", "llm"), "read", "write", "ingest")
+
+
+REQUESTS = [
+    ("GET", "/runs/{run}", None),
+    ("GET", "/runs/{run}/cases", None),
+    ("GET", "/runs/{run}/export?format=json", None),
+    ("GET", "/run-cases/{case}", None),
+    ("GET", "/traces/{trace}", None),
+    ("GET", "/comparisons?baseline={run}&candidate={run}", None),
+    ("POST", "/runs/{run}/cancel", None),
+    ("POST", "/runs/{run}/gate", {"policy_id": "{policy}"}),
+    ("POST", "/datasets/{dataset}/versions", {"split": "train", "cases": []}),
+    ("POST", "/dataset-versions/{version}/cases", {"case_id": "z", "input": "z"}),
+    ("POST", "/dataset-versions/{version}/publish", None),
+    ("POST", "/dataset-versions/{version}/clone", None),
+    ("POST", "/runs", {"dataset_version_id": "{version}", "config_id": "{config}"}),
+]
+
+
+def test_other_project_gets_404(intruder, theirs):
+    for method, path, body in REQUESTS:
+        body = {k: v.format(**theirs) if isinstance(v, str) else v for k, v in body.items()} if body else None
+        r = intruder.request(method, path.format(**theirs), json=body, headers={"Idempotency-Key": "x"})
+        assert r.status_code == 404, (method, path, r.status_code)
+    files = {"file": ("a.jsonl", b"{}")}
+    assert intruder.post(f"/datasets/{theirs['dataset']}/import-preview", files=files).status_code == 404
+
+
+def test_lists_show_only_the_callers_rows(intruder, theirs):
+    assert ok(intruder.get("/datasets"))["items"] == []
+
+
+def test_project_header_cannot_switch_a_project_key(intruder, project):
+    assert intruder.get("/datasets", headers={"X-Project-Id": str(project.id)}).status_code == 404
+
+
+def test_foreign_policy_and_baseline_are_not_found(app, db, intruder, theirs):  # noqa: F811
+    mine = ok(start(intruder, setup_run(intruder)), 202)["id"]
+    own_policy = ok(intruder.post("/gate-policies", json=POLICY), 201)["id"]
+    for body in (
+        {"policy_id": theirs["policy"]},
+        {"policy_id": own_policy, "baseline_run_id": theirs["run"]},
+        {"policy_id": str(uuid.uuid4())},
+    ):
+        assert intruder.post(f"/runs/{mine}/gate", json=body).status_code == 404

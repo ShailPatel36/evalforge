@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
+
 from evalforge.adapters.base import SpanIn, SpanKind
 from evalforge.tracing.schema import TraceIn
 
@@ -69,3 +71,11 @@ class Tracer:
             output=self.output,
             spans=self._spans,
         )
+
+
+def send_trace(client: httpx.Client, trace: TraceIn) -> dict[str, Any]:
+    """Post a trace using a client that holds the API's base URL and key. Safe to repeat."""
+    reply = client.post("/traces", json=trace.model_dump(mode="json"))
+    reply.raise_for_status()
+    created: dict[str, Any] = reply.json()
+    return created
