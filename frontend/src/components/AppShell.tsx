@@ -1,0 +1,47 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { Link, NavLink } from 'react-router'
+import { createApi, type Schema } from '../api/client'
+import { SESSION, useSignedIn, type Session } from '../api/queries'
+
+const SECTIONS = [['runs', 'Runs']] as const
+
+export function AppShell({ project, children }: { project?: Schema<'ProjectOut'>; children: ReactNode }) {
+  const { admin } = useSignedIn()
+  const client = useQueryClient()
+  const signOut = useMutation({
+    mutationFn: () => createApi().del('/session'),
+    onSuccess: () => client.setQueryData<Session>(SESSION, 'left'),
+  })
+  return (
+    <>
+      <a className="skip" href="#main">Skip to content</a>
+      <header className="top">
+        <div className="top-row">
+          <Link className="wordmark" to="/">EvalForge</Link>
+          {project && <p className="where"><strong>{project.name}</strong> {project.environment}</p>}
+          <div className="top-actions">
+            {admin && project && <Link to="/projects">All projects</Link>}
+            <button type="button" className="plain" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+              Sign out
+            </button>
+          </div>
+        </div>
+        {project && (
+          <nav aria-label="Project">
+            {SECTIONS.map(([path, name]) => (
+              <NavLink key={path} to={`/p/${project.id}/${path}`}>{name}</NavLink>
+            ))}
+          </nav>
+        )}
+      </header>
+      <main id="main" tabIndex={-1}>
+        {signOut.isError && <p className="notice notice-error" role="alert">You are still signed in. {signOut.error.message}</p>}
+        {project?.archived_at && (
+          <p className="notice">This project is archived. It is read-only: nothing in it can be changed or run.</p>
+        )}
+        {children}
+      </main>
+    </>
+  )
+}

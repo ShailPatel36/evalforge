@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +23,9 @@ class Settings(BaseSettings):
     # Hosts a REST adapter may call, and Python targets ("package.module:function") a worker may load.
     rest_allowed_hosts: list[str] = []
     callable_allowlist: list[str] = []
+
+    # The built dashboard. The default is frontend/dist in this repository, and in the Docker image.
+    frontend_dist: Path = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 
 
 @lru_cache

@@ -7,3 +7,6 @@
 .superpowers
 docs
 reports
+**/node_modules
+frontend/dist
+frontend/openapi.json

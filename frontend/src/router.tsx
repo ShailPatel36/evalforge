@@ -1,0 +1,97 @@
+import { Navigate, Outlet, useLocation, useParams, type RouteObject } from 'react-router'
+import { ApiError } from './api/client'
+import { ProjectContext, SessionContext, useGet, useSession, useSignedIn } from './api/queries'
+import { AppShell } from './components/AppShell'
+import { EmptyState, ErrorNotice, Loading, PageHeading } from './components/ui'
+import { ProjectsPage } from './pages/projects'
+import { RunsPage } from './pages/runs'
+import { SignInPage } from './pages/sign-in'
+
+/** Pages inside it can count on a session. This is the one place that leads to the sign-in page. */
+function SignedIn() {
+  const session = useSession()
+  const { pathname, search } = useLocation()
+  if (typeof session.data === 'string') {
+    const next = pathname === '/' || session.data === 'left' ? '' : `?next=${encodeURIComponent(pathname + search)}`
+    return <Navigate replace to={`/sign-in${next}`} state={{ ended: session.data === 'ended' }} />
+  }
+  if (session.data) return <SessionContext value={session.data}><Outlet /></SessionContext>
+  if (session.error) return <main><ErrorNotice error={session.error} onRetry={() => session.refetch()} /></main>
+  return <main><Loading what="your session" /></main>
+}
+
+function Home() {
+  const { project } = useSignedIn()
+  return <Navigate replace to={project ? `/p/${project.id}/runs` : '/projects'} />
+}
+
+function NotFound({ what }: { what: string }) {
+  return (
+    <AppShell>
+      <PageHeading title={`${what} not found`} />
+      <p>The address may be wrong, or your key may not have access to it.</p>
+    </AppShell>
+  )
+}
+
+function ProjectLayout() {
+  const { projectId = '' } = useParams()
+  const session = useSignedIn()
+  const loaded = useGet('/projects/{project_id}', { path: { project_id: projectId } }, { enabled: session.admin })
+  const own = session.project?.id === projectId ? session.project : null
+  const project = session.admin ? loaded.data : own
+  if (!project) {
+    const status = loaded.error instanceof ApiError ? loaded.error.status : null
+    if (!session.admin || status === 404 || status === 422) return <NotFound what="Project" />
+    if (loaded.error)
+      return <AppShell><ErrorNotice error={loaded.error} onRetry={() => loaded.refetch()} /></AppShell>
+    return <AppShell><Loading what="the project" /></AppShell>
+  }
+  const canWrite = session.scopes.includes('write') && !project.archived_at
+  return (
+    <ProjectContext value={{ project, canWrite }}>
+      <AppShell project={project}><Outlet /></AppShell>
+    </ProjectContext>
+  )
+}
+
+function Projects() {
+  return useSignedIn().admin ? <AppShell><ProjectsPage /></AppShell> : <Home />
+}
+
+/** Shown if a page itself breaks, instead of a blank screen. */
+function Broken() {
+  return (
+    <main>
+      <EmptyState title="This page stopped working">
+        <p>Reload it to try again. Nothing you saved is affected.</p>
+        <button type="button" onClick={() => window.location.reload()}>Reload</button>
+      </EmptyState>
+    </main>
+  )
+}
+
+export const routes: RouteObject[] = [
+  {
+    errorElement: <Broken />,
+    children: [
+      { path: '/sign-in', element: <SignInPage /> },
+      {
+        element: <SignedIn />,
+        children: [
+          { path: '/', element: <Home /> },
+          { path: '/projects', element: <Projects /> },
+          {
+            path: '/p/:projectId',
+            element: <ProjectLayout />,
+            children: [
+              { index: true, element: <Navigate replace to="runs" /> },
+              { path: 'runs', element: <RunsPage /> },
+            ],
+          },
+          { path: '*', element: <NotFound what="Page" /> },
+        ],
+      },
+    ],
+  },
+]

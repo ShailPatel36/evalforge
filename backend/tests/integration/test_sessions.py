@@ -158,3 +158,10 @@ def test_project_key_cannot_list_or_revoke_keys(signed_in, db, project):
     url = f"/projects/{project.id}/api-keys"
     assert signed_in.get(url).status_code == 403
     assert signed_in.post(f"{url}/{key_id}/revoke", headers=DASHBOARD).status_code == 403
+
+
+def test_admin_opens_one_project_even_when_archived(admin, signed_in, project):
+    ok(admin.post(f"/projects/{project.id}/archive"))
+    assert ok(admin.get(f"/projects/{project.id}"))["archived_at"]
+    assert admin.get(f"/projects/{uuid.uuid4()}").status_code == 404
+    assert signed_in.get(f"/projects/{project.id}").status_code == 403

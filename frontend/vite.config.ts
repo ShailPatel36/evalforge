@@ -1,0 +1,17 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+const API = process.env.EVALFORGE_API_URL ?? 'http://127.0.0.1:8020'
+
+export default defineConfig({
+  base: '/app/',
+  plugins: [react()],
+  build: { assetsInlineLimit: 0 }, // the page's security policy allows files from this origin only
+  server: {
+    port: 5180,
+    strictPort: true,
+    // In development the page and the API still share one origin, so the session cookie works as in production.
+    proxy: { '^/(?!app(/|$)|@)': API },
+  },
+  test: { environment: 'jsdom', globals: true, setupFiles: 'src/test/setup.ts', restoreMocks: true },
+})

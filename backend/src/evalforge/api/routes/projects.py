@@ -30,6 +30,11 @@ def list_all(
     return Page(items=[ProjectOut.model_validate(r) for r in rows], next_cursor=after)
 
 
+@router.get("/{project_id}")
+def detail(project_id: uuid.UUID, db: Db) -> ProjectOut:
+    return ProjectOut.model_validate(get_project(db, project_id))
+
+
 @router.post("/{project_id}/archive")
 def archive(project_id: uuid.UUID, db: Db) -> ProjectOut:
     return ProjectOut.model_validate(archive_project(db, project_id))
