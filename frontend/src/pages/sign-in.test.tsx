@@ -19,7 +19,7 @@ test('401 sends the user to sign-in and back to the same page', async () => {
 
 test('a session that ends while a page is open also leads to sign-in', async () => {
   const api = fakeApi({ 'GET /session': KEY_SESSION, ...runs, 'GET /runs': signedOut })
-  api.set('GET /session', () => (api.count('GET /runs') ? signedOut.clone() : KEY_SESSION))
+  api.set('GET /session', () => (api.count('GET /runs') ? signedOut : KEY_SESSION))
   const { at } = open('/p/p1/runs')
   expect(await screen.findByText('Your session has ended. Sign in again.')).toBeVisible()
   expect(at()).toBe('/sign-in?next=%2Fp%2Fp1%2Fruns')

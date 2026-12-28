@@ -14,8 +14,9 @@ export interface Sent {
   body: unknown
 }
 
-/** An error reply in the API's own shape. */
-export const problem = (status: number, message: string, code = 'error', details: unknown[] = []) =>
+/** An error reply in the API's own shape. Made afresh for each request: Node breaks a Response that is copied
+ *  again and again once memory is cleaned up, which looked like a lost connection. */
+export const problem = (status: number, message: string, code = 'error', details: unknown[] = []) => () =>
   Response.json({ error: { code, message, details, request_id: 'req-1' } }, { status })
 
 /** Stands in for the server. Keys look like "GET /runs/r1"; a request nobody planned for fails the test. */
@@ -34,9 +35,9 @@ export function fakeApi(replies: Record<string, Reply>) {
     sent.push(request)
     const key = `${request.method} ${request.path}`
     if (!(key in replies)) throw new Error(`Unplanned request: ${key}`)
-    const planned = replies[key]
-    const reply = typeof planned === 'function' ? await planned(request) : planned
-    if (reply instanceof Response) return reply.clone()
+    let reply = replies[key]
+    while (typeof reply === 'function') reply = await reply(request)
+    if (reply instanceof Response) return reply
     return reply === undefined ? new Response(null, { status: 204 }) : Response.json(reply)
   })
   return {

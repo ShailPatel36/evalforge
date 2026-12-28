@@ -2,25 +2,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import type { Schema } from '../api/client'
-import { useApi, useGet, useGetPages, useProject } from '../api/queries'
+import { useApi, useProject } from '../api/queries'
+import { CASE_FILTERS, finished, isActive, provenance, readFilters, useRun, useRunCases, type CaseFilters, type Run } from '../api/runs'
 import { RunStatus, SimulatedLabel, StatusLabel, statusText, type Status } from '../components/labels'
-import { Dialog, EmptyState, ErrorNotice, Field, Loading, Missing, PageHeading, ShowMore, TableBox, isMissing } from '../components/ui'
+import { Dialog, EmptyState, ErrorNotice, Facts, Field, Loading, Missing, PageHeading, ShowMore, TableBox, isMissing } from '../components/ui'
 import { count, ms, percent, rate, usd, when } from '../lib/format'
 import { errorKind, evaluatorName, stopReason } from '../lib/names'
 
-type Run = Schema<'RunDetail'>
 type Metric = Schema<'EvaluatorMetric'>
 type Row = Schema<'RunCaseRow'>
-const REFRESH_MS = 2000
 const WAITING_TOO_LONG_MS = 60_000
-const isActive = (run: Run | undefined) => run?.status === 'queued' || run?.status === 'running'
-
-/** Asks again every two seconds until the run has ended. */
-export const useRun = (id: string) =>
-  useGet('/runs/{run_id}', { path: { run_id: id } }, { refresh: (query) => (isActive(query.state.data) ? REFRESH_MS : false) })
-
-const finished = (run: Run) => (run.progress.succeeded ?? 0) + (run.progress.app_failed ?? 0) + (run.progress.skipped ?? 0)
-interface Provenance { dataset: { name: string; version: number; split: string }; config: { name: string; version: number } }
 
 function CancelRun({ run, onClose }: { run: Run; onClose: () => void }) {
   const api = useApi()
@@ -75,18 +66,19 @@ function Notices({ run, checkedAt }: { run: Run; checkedAt: number }) {
   )
 }
 
-function Facts({ summary }: { summary: Run['summary'] }) {
-  const facts = [
-    ['Answered', rate(summary.succeeded, summary.cases_total)],
-    ['App failures', count(summary.app_failed)],
-    ['Skipped', count(summary.skipped)],
-    ['Latency p50', ms(summary.p50_ms)],
-    ['Latency p95', ms(summary.p95_ms)],
-    ['Tokens in / out', `${count(summary.input_tokens)} / ${count(summary.output_tokens)}`],
-    ['Estimated app cost', usd(summary.app_cost_usd)],
-    ['Estimated judge cost', usd(summary.judge_cost_usd)],
-  ]
-  return <dl className="facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+function Totals({ summary }: { summary: Run['summary'] }) {
+  return (
+    <Facts facts={[
+      ['Answered', rate(summary.succeeded, summary.cases_total)],
+      ['App failures', count(summary.app_failed)],
+      ['Skipped', count(summary.skipped)],
+      ['Latency p50', ms(summary.p50_ms)],
+      ['Latency p95', ms(summary.p95_ms)],
+      ['Tokens in / out', `${count(summary.input_tokens)} / ${count(summary.output_tokens)}`],
+      ['Estimated app cost', usd(summary.app_cost_usd)],
+      ['Estimated judge cost', usd(summary.judge_cost_usd)],
+    ]} />
+  )
 }
 
 /** Moves to the case list, for links above it that filter it. */
@@ -130,7 +122,7 @@ function Evaluators({ summary }: { summary: Run['summary'] }) {
               <td className="number">{percent(m.pass_rate)}</td>
               <td className="number">
                 {m.failed ? (
-                  <Link to={`?evaluator=${name}&result=fail`} onClick={toCases} aria-label={`${m.failed} failed ${evaluatorName(name)} cases`}>{count(m.failed)}</Link>
+                  <Link to={`?evaluator=${name}&result=fail`} preventScrollReset onClick={toCases} aria-label={`${m.failed} failed ${evaluatorName(name)} cases`}>{count(m.failed)}</Link>
                 ) : 0}
               </td>
               <td className="number">{count(m.errors)}</td>
@@ -158,7 +150,7 @@ function Tags({ summary }: { summary: Run['summary'] }) {
           <tbody>
             {tags.map(([tag, slice]) => (
               <tr key={tag}>
-                <th scope="row"><Link to={`?tag=${encodeURIComponent(tag)}`} onClick={toCases}>{tag}</Link></th>
+                <th scope="row"><Link to={`?tag=${encodeURIComponent(tag)}`} preventScrollReset onClick={toCases}>{tag}</Link></th>
                 <td className="number">{count(slice.cases_total)}</td>
                 {names.map((n) => {
                   const m = slice.evaluators[n]
@@ -175,7 +167,6 @@ function Tags({ summary }: { summary: Run['summary'] }) {
 
 const APP_STATUSES = ['succeeded', 'app_failed', 'skipped', 'pending', 'running'] as const
 const RESULTS = ['fail', 'error', 'missing', 'pass', 'not_applicable'] as const
-const FILTERS = ['tag', 'status', 'evaluator', 'result'] as const
 
 function Outcome({ row, evaluators }: { row: Row; evaluators: string[] }) {
   if (row.status === 'pending' || row.status === 'running') return <span className="quiet">Not finished</span>
@@ -187,20 +178,17 @@ function Outcome({ row, evaluators }: { row: Row; evaluators: string[] }) {
 
 function Cases({ run }: { run: Run }) {
   const [search, setSearch] = useSearchParams()
-  const filters = Object.fromEntries(FILTERS.map((name) => [name, search.get(name) || undefined]))
+  const { project } = useProject()
+  const filters = readFilters(search)
   const evaluators = Object.keys(run.summary.evaluators)
-  const list = useGetPages(
-    '/runs/{run_id}/cases',
-    { path: { run_id: run.id }, query: { ...filters, limit: 100 } as { limit: number } },
-    { version: `${run.status} ${finished(run)}` },
-  )
-  const choose = (changes: Partial<Record<(typeof FILTERS)[number], string>>) => {
+  const list = useRunCases(run.id, run, filters)
+  const choose = (changes: CaseFilters) => {
     const next = Object.entries({ ...filters, ...changes }).filter((e): e is [string, string] => Boolean(e[1]))
     setSearch(next, { replace: true, preventScrollReset: true })
   }
   const filtered = Object.values(filters).some(Boolean)
-  const clear = <button type="button" onClick={() => setSearch([], { replace: true })}>Clear filters</button>
-  const select = (label: string, name: (typeof FILTERS)[number], options: (readonly [string, string])[], extra = {}) => (
+  const clear = <button type="button" onClick={() => setSearch([], { replace: true, preventScrollReset: true })}>Clear filters</button>
+  const select = (label: string, name: (typeof CASE_FILTERS)[number], options: (readonly [string, string])[], extra = {}) => (
     <Field label={label}>
       {(p) => (
         <select {...p} value={filters[name] ?? ''} onChange={(e) => choose({ [name]: e.target.value })} {...extra}>
@@ -240,7 +228,7 @@ function Cases({ run }: { run: Run }) {
             <tbody>
               {list.items.map((c) => (
                 <tr key={c.run_case_id}>
-                  <th scope="row">{c.case_id}</th>
+                  <th scope="row"><Link to={`/p/${project.id}/runs/${run.id}/cases/${c.run_case_id}${search.size ? `?${search}` : ''}`}>{c.case_id}</Link></th>
                   <td><Outcome row={c} evaluators={evaluators} /></td>
                   <td><StatusLabel status={c.status as Status} text={c.error_kind ? `App failed (${errorKind(c.error_kind)})` : undefined} /></td>
                   <td className="tags">{c.tags.map((t) => <span key={t} className="tag">{t}</span>)}</td>
@@ -266,7 +254,7 @@ export function RunPage() {
     if (isMissing(loaded.error)) return <Missing what="Run" />
     return loaded.error ? <ErrorNotice error={loaded.error} onRetry={() => loaded.refetch()} /> : <Loading what="the run" />
   }
-  const { config, dataset } = run.provenance as unknown as Provenance
+  const { config, dataset } = provenance(run)
   return (
     <>
       <PageHeading title={`${config.name} v${config.version}`}>
@@ -281,7 +269,7 @@ export function RunPage() {
       </p>
       {loaded.isError && <ErrorNotice error={loaded.error} onRetry={() => loaded.refetch()} />}
       <Notices run={run} checkedAt={loaded.dataUpdatedAt} />
-      <Facts summary={run.summary} />
+      <Totals summary={run.summary} />
       <section aria-labelledby="results">
         <h2 id="results">Results</h2>
         <Evaluators summary={run.summary} />

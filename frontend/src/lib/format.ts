@@ -29,6 +29,15 @@ export function ms(x: Maybe) {
   return x < 10_000 ? `${Math.round(x).toLocaleString('en-US')} ms` : `${(x / 1000).toFixed(1)} s`
 }
 
+/** From 0 to 1. */
+export const score = (x: Maybe) => (known(x) ? x.toLocaleString('en-US', { maximumFractionDigits: 2 }) : MISSING)
+
+/** What a trace says it used. An app may report neither number. */
+export function tokens(usage: Record<string, unknown>) {
+  const [sent, received] = [usage.input_tokens, usage.output_tokens].map((x) => (typeof x === 'number' ? x : null))
+  return known(sent) || known(received) ? `${count(sent)} / ${count(received)}` : MISSING
+}
+
 /** The API sends money as text, to keep every digit. */
 export function usd(x: string | number | null | undefined) {
   if (x === null || x === undefined || !Number.isFinite(Number(x))) return MISSING

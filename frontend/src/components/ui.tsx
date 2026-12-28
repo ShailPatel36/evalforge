@@ -11,6 +11,16 @@ export function PageHeading({ title, children }: { title: string; children?: Rea
   )
 }
 
+/** One titled part of a page. */
+export function Part({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return <section className="part" aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>
+}
+
+export const Facts = ({ facts }: { facts: [string, string][] }) => (
+  <dl className="facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+)
+
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="empty">

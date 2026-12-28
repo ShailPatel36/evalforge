@@ -1,12 +1,15 @@
-import { Navigate, Outlet, useLocation, useParams, type RouteObject } from 'react-router'
+import { Navigate, Outlet, ScrollRestoration, useLocation, useParams, type RouteObject } from 'react-router'
 import { ApiError } from './api/client'
 import { ProjectContext, SessionContext, useGet, useSession, useSignedIn } from './api/queries'
 import { AppShell } from './components/AppShell'
 import { EmptyState, ErrorNotice, Loading, Missing } from './components/ui'
 import { ProjectsPage } from './pages/projects'
 import { RunPage } from './pages/run'
+import { RunCasePage } from './pages/run-case'
 import { RunsPage } from './pages/runs'
 import { SignInPage } from './pages/sign-in'
+import { TracePage } from './pages/trace'
+import { TracesPage } from './pages/traces'
 
 /** Pages inside it can count on a session. This is the one place that leads to the sign-in page. */
 function SignedIn() {
@@ -67,6 +70,7 @@ function Broken() {
 
 export const routes: RouteObject[] = [
   {
+    element: <><ScrollRestoration /><Outlet /></>,
     errorElement: <Broken />,
     children: [
       { path: '/sign-in', element: <SignInPage /> },
@@ -82,6 +86,9 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate replace to="runs" /> },
               { path: 'runs', element: <RunsPage /> },
               { path: 'runs/:runId', element: <RunPage /> },
+              { path: 'runs/:runId/cases/:runCaseId', element: <RunCasePage /> },
+              { path: 'traces', element: <TracesPage /> },
+              { path: 'traces/:traceId', element: <TracePage /> },
               { path: '*', element: <Missing what="Page" /> },
             ],
           },

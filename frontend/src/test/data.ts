@@ -88,3 +88,74 @@ export const runCase = (id: string, results: Record<string, string>, more: Parti
 
 export const cases = (items: Schema<'RunCaseRow'>[], matched = items.length, total = 100, next: string | null = null) =>
   ({ items, matched, total, next_cursor: next } satisfies Schema<'RunCasePage'>)
+
+export const result = (name: string, status: string, more: Partial<Schema<'ResultOut'>> = {}) => ({
+  name,
+  status,
+  score: status === 'pass' ? 1 : status === 'fail' ? 0 : null,
+  rationale: `Reason for ${name}`,
+  evidence: [],
+  judge_cost_usd: null,
+  judge_latency_ms: null,
+  simulated: false,
+  evaluator_version: '9fae24fa6aa203fd',
+  ...more,
+} satisfies Schema<'ResultOut'>)
+
+export const caseDetail = (more: Partial<Schema<'RunCaseDetail'>> = {}, given: Partial<Schema<'CaseIn'>> = {}): Schema<'RunCaseDetail'> => ({
+  run_case_id: 'rc-S015',
+  run_id: 'r1',
+  status: 'succeeded',
+  case: {
+    case_id: 'S015',
+    input: 'Can the money go to a different card?',
+    expected_output: 'Refunds always go back to the original payment method.',
+    reference_context: [{ doc_id: 'refund-timing', text: 'Refunds go to the original payment method.' }],
+    expected_tool_calls: null,
+    tags: ['critical'],
+    difficulty: 'medium',
+    metadata: {},
+    ...given,
+  },
+  output: 'Sorry, I could not find that.',
+  response: { model: 'mock', retrieved: [], tool_calls: [] },
+  latency_ms: 490,
+  input_tokens: 172,
+  output_tokens: 17,
+  app_cost_usd: '0.0000941',
+  error_kind: null,
+  error_message: null,
+  trace_id: 't1',
+  simulated: true,
+  results: [result('judge_correctness', 'fail')],
+  ...more,
+})
+
+export const span = (id: string, startMs: number, duration: number, more: Partial<Schema<'SpanOut'>> = {}): Schema<'SpanOut'> => ({
+  span_id: id,
+  name: id,
+  kind: 'other',
+  status: 'ok',
+  started_at: new Date(Date.UTC(2026, 11, 1, 10) + startMs).toISOString(),
+  duration_ms: duration,
+  attributes: {},
+  orphan: false,
+  children: [],
+  ...more,
+})
+
+export const trace = (more: Partial<Schema<'TraceDetail'>> = {}): Schema<'TraceDetail'> => ({
+  id: 't1',
+  trace_id: 'request-77',
+  name: 'answer question',
+  status: 'ok',
+  started_at: '2026-12-01T10:00:00Z',
+  duration_ms: 490,
+  model: 'mock',
+  usage: { input_tokens: 172, output_tokens: 17 },
+  simulated: true,
+  input: 'Can the money go to a different card?',
+  output: { output: 'No.', retrieved: [] },
+  spans: [span('app call', 0, 490, { children: [span('search help articles', 0, 35), span('write answer', 35, 455)] })],
+  ...more,
+})

@@ -25,6 +25,8 @@ const STATUSES = {
   app_failed: ['warn', 'App failed'],
   skipped: ['quiet', 'Skipped'],
   pending: ['quiet', 'Waiting'],
+  trace_ok: ['good', 'Finished'],
+  trace_error: ['bad', 'Had an error'],
   gate_pass: ['good', 'Gate passed'],
   gate_fail: ['bad', 'Gate blocked'],
 } satisfies Record<string, [Tone, string]>

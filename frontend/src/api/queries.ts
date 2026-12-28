@@ -83,7 +83,7 @@ type PathsWithPages = { [P in PathsWith<'get'>]: Reply<P, 'get'> extends { next_
 export function useGetPages<P extends PathsWithPages>(
   path: P,
   options: Options<P, 'get'>,
-  { refresh, version }: { refresh?: (first: Reply<P, 'get'> | undefined) => number | false; version?: unknown } = {},
+  { refresh, version, enabled = true }: { enabled?: boolean; refresh?: (first: Reply<P, 'get'> | undefined) => number | false; version?: unknown } = {},
 ) {
   const api = useApi()
   const project = useContext(ProjectContext)?.project.id ?? ''
@@ -91,6 +91,7 @@ export function useGetPages<P extends PathsWithPages>(
     queryKey: [project, path, options, 'pages', version],
     queryFn: ({ pageParam }) =>
       api.get(path, { ...options, query: { ...options.query, cursor: pageParam } } as Options<P, 'get'>),
+    enabled,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last as { next_cursor: string | null }).next_cursor ?? undefined,
     placeholderData: (previous, query) =>
