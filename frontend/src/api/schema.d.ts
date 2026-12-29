@@ -183,6 +183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evaluation-results/{result_id}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Override
+         * @description Records that a person sees this result differently. The score stays, and gates ignore the override.
+         */
+        post: operations["override_evaluation_results__result_id__overrides_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/evaluators": {
         parameters: {
             query?: never;
@@ -356,6 +376,108 @@ export interface paths {
         put?: never;
         /** Archive */
         post: operations["archive_projects__project_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Item
+         * @description One answer to rate. It leaves out the run, the configuration and the automated scores on purpose, and
+         *     shows other people's ratings only to a reviewer who has rated every question.
+         */
+        get: operations["item_review_items__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-items/{item_id}/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate
+         * @description Adds ratings. Earlier ones are kept, and the newest counts. `final` settles a disagreement.
+         */
+        post: operations["rate_review_items__item_id__ratings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List All
+         * @description Newest first.
+         */
+        get: operations["list_all_review_sets_get"];
+        put?: never;
+        /**
+         * New Set
+         * @description Collects answers for people to rate, in mixed order. The same answer from two runs is rated once.
+         */
+        post: operations["new_set_review_sets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-sets/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["detail_review_sets__set_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-sets/{set_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Items
+         * @description Every answer in the set, in the order to rate them.
+         */
+        get: operations["items_review_sets__set_id__items_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -829,8 +951,12 @@ export interface components {
             missing: number;
             /** Not Applicable */
             not_applicable: number;
+            /** Overridden */
+            overridden: number;
             /** Pass Rate */
             pass_rate: number | null;
+            /** Pass Rate With Overrides */
+            pass_rate_with_overrides: number | null;
             /** Passed */
             passed: number;
         };
@@ -864,6 +990,13 @@ export interface components {
             };
             /** Name */
             name: string;
+        };
+        /** FoundDocument */
+        FoundDocument: {
+            /** Doc Id */
+            doc_id: string;
+            /** Text */
+            text: string;
         };
         /** GateIn */
         GateIn: {
@@ -989,6 +1122,35 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** OverrideIn */
+        OverrideIn: {
+            /** Author */
+            author: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail";
+        };
+        /** OverrideOut */
+        OverrideOut: {
+            /** Author */
+            author: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail";
+        };
         /** Page[ApiKeyInfo] */
         Page_ApiKeyInfo_: {
             /** Items */
@@ -1014,6 +1176,13 @@ export interface components {
         Page_ProjectOut_: {
             /** Items */
             items: components["schemas"]["ProjectOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** Page[ReviewSetOut] */
+        Page_ReviewSetOut_: {
+            /** Items */
+            items: components["schemas"]["ReviewSetOut"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -1120,6 +1289,48 @@ export interface components {
              */
             type: "python";
         };
+        /** RatingOut */
+        RatingOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Note */
+            note: string;
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "correctness" | "groundedness";
+            /** Reviewer */
+            reviewer: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "pass" | "fail" | "unsure";
+        };
+        /** RatingsIn */
+        RatingsIn: {
+            /** Answers */
+            answers: {
+                [key: string]: "pass" | "fail" | "unsure";
+            };
+            /**
+             * Final
+             * @description Settles a disagreement. Needs a note
+             * @default false
+             */
+            final: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Reviewer */
+            reviewer: string;
+        };
         /** ReferenceDoc */
         ReferenceDoc: {
             /** Doc Id */
@@ -1177,12 +1388,22 @@ export interface components {
             evidence: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Judge Cost Usd */
             judge_cost_usd: string | null;
             /** Judge Latency Ms */
             judge_latency_ms: number | null;
             /** Name */
             name: string;
+            /**
+             * Overrides
+             * @description Newest first. The first one counts
+             */
+            overrides: components["schemas"]["OverrideOut"][];
             /** Rationale */
             rationale: string;
             /** Score */
@@ -1191,6 +1412,136 @@ export interface components {
             simulated: boolean;
             /** Status */
             status: string;
+        };
+        /** ReviewItemOut */
+        ReviewItemOut: {
+            /** Expected Output */
+            expected_output: string | null;
+            /** Final */
+            final: components["schemas"]["RatingOut"][] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input */
+            input: string;
+            /** Needs Decision */
+            needs_decision: ("correctness" | "groundedness")[] | null;
+            /**
+             * Others
+             * @description Null until this reviewer has rated every question
+             */
+            others: components["schemas"]["RatingOut"][] | null;
+            /** Output */
+            output: string | null;
+            /** Own */
+            own: components["schemas"]["RatingOut"][];
+            /** Position */
+            position: number;
+            /** Questions */
+            questions: ("correctness" | "groundedness")[];
+            /** Reference Context */
+            reference_context: components["schemas"]["FoundDocument"][];
+            /** Retrieved */
+            retrieved: components["schemas"]["FoundDocument"][];
+            /**
+             * Set Id
+             * Format: uuid
+             */
+            set_id: string;
+            /** Set Name */
+            set_name: string;
+            /** Tool Calls */
+            tool_calls: components["schemas"]["ReviewToolCall"][];
+            /** Total */
+            total: number;
+        };
+        /** ReviewItemRow */
+        ReviewItemRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input */
+            input: string;
+            /**
+             * Needs Decision
+             * @description Null until this reviewer has rated the answer
+             */
+            needs_decision: ("correctness" | "groundedness")[] | null;
+            /** Position */
+            position: number;
+            /** Rated */
+            rated: boolean;
+        };
+        /** ReviewSetIn */
+        ReviewSetIn: {
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            /** Name */
+            name: string;
+            /** Questions */
+            questions: ("correctness" | "groundedness")[];
+            /** Reviewers */
+            reviewers: string[];
+            /** Run Ids */
+            run_ids: string[];
+            /**
+             * Select
+             * @description disputed: an evaluation error, or a judge score close to its pass mark
+             * @default all
+             * @enum {string}
+             */
+            select: "all" | "failed" | "disputed";
+        };
+        /** ReviewSetOut */
+        ReviewSetOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: number;
+            /** Name */
+            name: string;
+            /**
+             * Progress
+             * @description Answers each reviewer has rated in full
+             */
+            progress: {
+                [key: string]: number;
+            };
+            /** Questions */
+            questions: ("correctness" | "groundedness")[];
+            /** Reviewers */
+            reviewers: string[];
+        };
+        /** ReviewToolCall */
+        ReviewToolCall: {
+            /**
+             * Arguments
+             * @default {}
+             */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error?: string | null;
+            /** Name */
+            name: string;
+            /** Result */
+            result?: unknown;
         };
         /** RowError */
         RowError: {
@@ -2277,6 +2628,43 @@ export interface operations {
             };
         };
     };
+    override_evaluation_results__result_id__overrides_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     evaluators_evaluators_get: {
         parameters: {
             query?: never;
@@ -2680,6 +3068,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_review_items__item_id__get: {
+        parameters: {
+            query: {
+                reviewer: string;
+            };
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_review_items__item_id__ratings_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_all_review_sets_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ReviewSetOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_set_review_sets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewSetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detail_review_sets__set_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    items_review_sets__set_id__items_get: {
+        parameters: {
+            query: {
+                reviewer: string;
+            };
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewItemRow"][];
                 };
             };
             /** @description Validation Error */

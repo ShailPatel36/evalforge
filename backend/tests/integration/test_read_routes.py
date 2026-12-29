@@ -144,16 +144,14 @@ def test_missing_ids_are_404(client):  # noqa: F811
 def test_cause_filter_matches_the_summary(client):  # noqa: F811
     run_id = ok(start(client, setup_run(client, n=6)), 202)["id"]
 
-    def fail_first(n):
-        if n == 1:
-            raise AdapterError("app_error", "broken")
-
     class Mixed(App):
         def invoke(self, case, timeout_s):
+            if case.case_id == "c000":  # by name: cases run side by side, so any of them may be asked first
+                raise AdapterError("app_error", "broken")
             reply = super().invoke(case, timeout_s)
             return reply.model_copy(update={"output": "wrong"}) if case.case_id in ("c001", "c002") else reply
 
-    execute(run_id, Mixed(fail_first))
+    execute(run_id, Mixed())
     summary = ok(client.get(f"/runs/{run_id}"))["summary"]
     assert summary["causes"] == {"app_failed": 1, "not_known": 2} and summary["failed_cases"] == 3
     for cause, n in summary["causes"].items():

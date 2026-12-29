@@ -19,6 +19,7 @@ from evalforge.models import (
     EvaluationResult,
     EvaluatorVersion,
     ExperimentConfig,
+    ResultOverride,
     Run,
     RunCase,
 )
@@ -32,6 +33,7 @@ class ResultView(BaseModel):
     evidence: list[dict[str, Any]] = []
     judge_cost_usd: Decimal | None = None
     simulated: bool = False
+    override: str | None = None  # what a person says it should be. Only shown, never used by a gate
 
 
 class CaseView(BaseModel):
@@ -75,6 +77,8 @@ class EvaluatorMetric(BaseModel):
     mean_score: float | None
     coverage: float | None
     error_rate: float | None
+    overridden: int  # results a person sees differently
+    pass_rate_with_overrides: float | None  # None: nothing is overridden
 
 
 class TagSlice(BaseModel):
@@ -119,6 +123,8 @@ def _metric(cases: Sequence[CaseView], name: str) -> EvaluatorMetric:
     applicable = len(cases) - counts["not_applicable"]
     results = [c.results[name] for c in cases if name in c.results]
     scores = [r.score for r in results if r.status in ("pass", "fail") and r.score is not None]
+    overridden = sum(r.override not in (None, r.status) for r in results)
+    seen = Counter(r.override or r.status for r in results)
     return EvaluatorMetric(
         passed=counts["pass"],
         failed=counts["fail"],
@@ -129,6 +135,8 @@ def _metric(cases: Sequence[CaseView], name: str) -> EvaluatorMetric:
         mean_score=sum(scores) / len(scores) if scores else None,
         coverage=scored / applicable if applicable else None,
         error_rate=counts["error"] / applicable if applicable else None,
+        overridden=overridden,
+        pass_rate_with_overrides=seen["pass"] / (seen["pass"] + seen["fail"]) if overridden else None,
     )
 
 
@@ -187,6 +195,15 @@ def load_run_view(db: Session, run_id: uuid.UUID, project_id: uuid.UUID | None =
     run = get_owned(db, Run, run_id, project_id)
     version = db.get_one(DatasetVersion, run.dataset_version_id)
     config = db.get_one(ExperimentConfig, run.config_id)
+    overrides = {
+        result_id: status
+        for result_id, status in db.execute(
+            select(ResultOverride.evaluation_result_id, ResultOverride.status)
+            .join(EvaluationResult, EvaluationResult.id == ResultOverride.evaluation_result_id)
+            .where(EvaluationResult.run_id == run_id)
+            .order_by(ResultOverride.created_at, ResultOverride.id)  # the newest comes last and stays
+        )
+    }
     results: dict[uuid.UUID, dict[str, ResultView]] = {}
     for r in db.scalars(select(EvaluationResult).where(EvaluationResult.run_id == run_id)):
         results.setdefault(r.run_case_id, {})[r.name] = ResultView(
@@ -196,6 +213,7 @@ def load_run_view(db: Session, run_id: uuid.UUID, project_id: uuid.UUID | None =
             evidence=r.evidence,
             judge_cost_usd=r.judge_cost_usd,
             simulated=r.simulated,
+            override=overrides.get(r.id),
         )
     used = db.execute(
         select(EvaluatorVersion.name, EvaluatorVersion.version)

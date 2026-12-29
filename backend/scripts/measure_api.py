@@ -6,6 +6,7 @@ EVALFORGE_API_KEY=... python scripts/measure_api.py [http://127.0.0.1:8020]
 import os
 import sys
 import time
+from urllib.parse import quote
 
 import httpx
 import numpy as np
@@ -43,6 +44,15 @@ def main() -> int:
             "configs": "/configs",
             "policies": "/gate-policies",
         }
+        if reviews := get("/review-sets")["items"]:
+            review = max(reviews, key=lambda r: r["items"])
+            who = quote(review["reviewers"][0])
+            answers = f"/review-sets/{review['id']}/items?reviewer={who}"
+            paths |= {
+                "reviews": "/review-sets",
+                "review answers": answers,
+                "one answer to rate": f"/review-items/{get(answers)[0]['id']}?reviewer={who}",
+            }
         print(
             f"{run['progress']['total']} cases, {len(runs)} finished runs, {CALLS} calls each, one at a time"
         )

@@ -18,7 +18,7 @@ from starlette.exceptions import HTTPException
 
 from evalforge.api import static
 from evalforge.api.deps import Queue
-from evalforge.api.routes import configs, datasets, policies, projects, runs, sessions, traces
+from evalforge.api.routes import configs, datasets, policies, projects, reviews, runs, sessions, traces
 from evalforge.db import get_engine
 from evalforge.errors import EvalForgeError
 from evalforge.evaluators.registry import catalogue
@@ -106,7 +106,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, _on_validation)
     app.add_exception_handler(HTTPException, _on_http)
     app.add_exception_handler(SQLAlchemyError, _on_database)
-    for module in (sessions, projects, datasets, configs, policies, runs, traces):
+    for module in (sessions, projects, datasets, configs, policies, runs, reviews, traces):
         app.include_router(module.router)
 
     app.include_router(static.router)

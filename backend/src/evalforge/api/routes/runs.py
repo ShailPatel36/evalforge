@@ -16,6 +16,7 @@ from evalforge.api.paging import Cursor, Limit, Page, newest_first, paginate
 from evalforge.api.schemas import (
     GateIn,
     GateOut,
+    OverrideOut,
     ResultOut,
     RunCaseDetail,
     RunCasePage,
@@ -39,6 +40,7 @@ from evalforge.models import (
 )
 from evalforge.projects import get_owned
 from evalforge.reports import ReportFormat, render_report
+from evalforge.reviews.service import load_overrides
 from evalforge.runs.service import create_run, request_cancel, run_progress
 
 log = structlog.get_logger()
@@ -201,6 +203,7 @@ def case_detail(run_case_id: uuid.UUID, db: Db, project_id: Reader) -> RunCaseDe
         .where(EvaluationResult.run_case_id == run_case_id)
         .order_by(EvaluationResult.name)
     ).all()
+    overrides = load_overrides(db, [r.id for r, _ in results])
     return RunCaseDetail(
         run_case_id=row.id,
         run_id=row.run_id,
@@ -218,6 +221,7 @@ def case_detail(run_case_id: uuid.UUID, db: Db, project_id: Reader) -> RunCaseDe
         simulated=row.simulated,
         results=[
             ResultOut(
+                id=r.id,
                 name=r.name,
                 status=r.status,
                 score=r.score,
@@ -227,6 +231,7 @@ def case_detail(run_case_id: uuid.UUID, db: Db, project_id: Reader) -> RunCaseDe
                 judge_latency_ms=r.judge_latency_ms,
                 simulated=r.simulated,
                 evaluator_version=version,
+                overrides=[OverrideOut.model_validate(o) for o in overrides[r.id]],
             )
             for r, version in results
         ],

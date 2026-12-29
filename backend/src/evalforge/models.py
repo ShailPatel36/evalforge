@@ -210,6 +210,7 @@ class RunCase(Owned, Base):
     error_message: Mapped[str | None] = mapped_column(Text)
     trace_pk: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("traces.id"))
     simulated: Mapped[bool] = mapped_column(default=False)
+    answer_hash: Mapped[str | None] = mapped_column(Text, index=True)  # set once the app has answered
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -255,3 +256,53 @@ class GateResult(Owned, Base):
     passed: Mapped[bool]
     checks: Mapped[list[dict[str, Any]]] = mapped_column(Json)
     simulated: Mapped[bool]
+
+
+class ReviewSet(Owned, Base):
+    __tablename__ = "review_sets"
+    __table_args__ = (UniqueConstraint("project_id", "name"),)
+
+    name: Mapped[str] = mapped_column(Text)
+    questions: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    reviewers: Mapped[list[str]] = mapped_column(ARRAY(Text))
+
+
+class ReviewItem(Owned, Base):
+    """One answer to rate. `run_case_id` is only where its text is read from: other runs may have given it too."""
+
+    __tablename__ = "review_items"
+    __table_args__ = (UniqueConstraint("set_id", "answer_hash"),)
+
+    set_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("review_sets.id"))
+    answer_hash: Mapped[str] = mapped_column(Text)
+    run_case_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("run_cases.id"))
+    position: Mapped[int]
+
+
+class ReviewRating(Owned, Base):
+    """Never changed or deleted. A reviewer's newest row counts, and so does the newest final one."""
+
+    __tablename__ = "review_ratings"
+    __table_args__ = (
+        _one_of("question", "correctness", "groundedness"),
+        _one_of("verdict", "pass", "fail", "unsure"),
+    )
+
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("review_items.id"), index=True)
+    reviewer: Mapped[str] = mapped_column(Text)
+    question: Mapped[str] = mapped_column(Text)
+    verdict: Mapped[str] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text)
+    final: Mapped[bool]
+
+
+class ResultOverride(Owned, Base):
+    """Never changed or deleted. The newest row counts, and the result keeps its own status and score."""
+
+    __tablename__ = "result_overrides"
+    __table_args__ = (_one_of("status", "pass", "fail"),)
+
+    evaluation_result_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evaluation_results.id"), index=True)
+    status: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    author: Mapped[str] = mapped_column(Text)

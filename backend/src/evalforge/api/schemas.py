@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 
 from evalforge.analysis.diagnosis import Cause, CauseKind
 from evalforge.analysis.metrics import RunSummary
@@ -11,11 +11,16 @@ from evalforge.datasets.importer import CaseIn
 from evalforge.evaluators.registry import EvaluatorKind
 from evalforge.gates.policy import Check
 from evalforge.projects import Scope
+from evalforge.reviews.service import Question, Select, Verdict
 from evalforge.runs.service import RunLimits
 
 
 class In(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
 class Out(BaseModel):
@@ -166,7 +171,21 @@ class RunCasePage(BaseModel):
     total: int = Field(description="All cases in the run, whatever the filters")
 
 
+class OverrideIn(In):
+    status: Literal["pass", "fail"]
+    reason: Words = Field(max_length=2000)
+    author: Name
+
+
+class OverrideOut(Out):
+    status: Literal["pass", "fail"]
+    reason: str
+    author: str
+    created_at: datetime
+
+
 class ResultOut(Out):
+    id: uuid.UUID
     name: str
     status: str
     score: float | None
@@ -176,6 +195,7 @@ class ResultOut(Out):
     judge_latency_ms: float | None
     simulated: bool
     evaluator_version: str
+    overrides: list[OverrideOut] = Field(description="Newest first. The first one counts")
 
 
 class RunCaseDetail(BaseModel):
@@ -195,6 +215,81 @@ class RunCaseDetail(BaseModel):
     simulated: bool
     results: list[ResultOut]
     causes: list[Cause]
+
+
+class ReviewSetIn(In):
+    name: Name
+    questions: list[Question] = Field(min_length=1)
+    reviewers: list[Name] = Field(min_length=1, max_length=10)
+    run_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    select: Select = Field(
+        default="all", description="disputed: an evaluation error, or a judge score close to its pass mark"
+    )
+    limit: int = Field(default=50, ge=1, le=200)
+
+
+class ReviewSetOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    questions: list[Question]
+    reviewers: list[str]
+    created_at: datetime
+    items: int
+    progress: dict[str, int] = Field(description="Answers each reviewer has rated in full")
+
+
+class ReviewItemRow(BaseModel):
+    id: uuid.UUID
+    position: int
+    input: str
+    rated: bool
+    needs_decision: list[Question] | None = Field(description="Null until this reviewer has rated the answer")
+
+
+class FoundDocument(BaseModel):
+    doc_id: str
+    text: str
+
+
+class ReviewToolCall(BaseModel):
+    name: str
+    arguments: dict[str, Any] = {}
+    result: Any = None
+    error: str | None = None
+
+
+class RatingOut(Out):
+    reviewer: str
+    question: Question
+    verdict: Verdict
+    note: str
+    created_at: datetime
+
+
+class ReviewItemOut(BaseModel):
+    id: uuid.UUID
+    set_id: uuid.UUID
+    set_name: str
+    position: int
+    total: int
+    questions: list[Question]
+    input: str
+    expected_output: str | None
+    reference_context: list[FoundDocument]
+    retrieved: list[FoundDocument]
+    tool_calls: list[ReviewToolCall]
+    output: str | None
+    own: list[RatingOut]
+    others: list[RatingOut] | None = Field(description="Null until this reviewer has rated every question")
+    final: list[RatingOut] | None
+    needs_decision: list[Question] | None
+
+
+class RatingsIn(In):
+    reviewer: Name
+    answers: dict[Question, Verdict] = Field(min_length=1)
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    final: bool = Field(default=False, description="Settles a disagreement. Needs a note")
 
 
 class GateIn(In):

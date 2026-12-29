@@ -35,6 +35,7 @@ from evalforge.evaluators.registry import build_evaluators, ensure_version
 from evalforge.llm.base import LLMProvider, QuotaExhausted
 from evalforge.llm.pricing import estimate_cost
 from evalforge.models import Case, EvaluationResult, ExperimentConfig, Project, Run, RunCase
+from evalforge.reviews.answers import answer_hash
 from evalforge.runs.service import FINISHED, RunLimits, skip_unfinished
 from evalforge.settings import Settings
 from evalforge.storable import storable
@@ -379,6 +380,12 @@ class _RunJob:
             run_case.response = redact(
                 response.model_dump(mode="json", include={"retrieved", "tool_calls", "model"}),
                 self.redact_fields,
+            )
+            run_case.answer_hash = answer_hash(
+                run_case.case_pk,
+                run_case.output,
+                run_case.response["retrieved"],
+                run_case.response["tool_calls"],
             )
             run_case.latency_ms = response.latency_ms
             run_case.input_tokens = response.input_tokens

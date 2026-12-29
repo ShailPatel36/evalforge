@@ -16,7 +16,13 @@ def theirs(client):  # noqa: F811
     execute(run_id)
     case = ok(client.get(f"/runs/{run_id}/cases"))["items"][0]
     policy = ok(client.post("/gate-policies", json=POLICY), 201)["id"]
+    result = ok(client.get(f"/run-cases/{case['run_case_id']}"))["results"][0]["id"]
+    review = {"name": "r", "questions": ["correctness"], "reviewers": ["A"], "run_ids": [run_id]}
+    review_set = ok(client.post("/review-sets", json=review), 201)["id"]
     return {
+        "result": result,
+        "set": review_set,
+        "item": ok(client.get(f"/review-sets/{review_set}/items?reviewer=A"))[0]["id"],
         "gate": ok(client.post(f"/runs/{run_id}/gate", json={"policy_id": policy}), 201)["id"],
         "dataset": ok(client.get("/datasets"))["items"][0]["id"],
         "version": body["dataset_version_id"],
@@ -52,13 +58,31 @@ REQUESTS = [
     ("POST", "/dataset-versions/{version}/cases", {"case_id": "z", "input": "z"}),
     ("POST", "/dataset-versions/{version}/publish", None),
     ("POST", "/dataset-versions/{version}/clone", None),
+    ("GET", "/review-sets/{set}", None),
+    ("GET", "/review-sets/{set}/items?reviewer=A", None),
+    ("GET", "/review-items/{item}?reviewer=A", None),
+    ("POST", "/review-items/{item}/ratings", {"reviewer": "A", "answers": {"correctness": "pass"}}),
+    ("POST", "/evaluation-results/{result}/overrides", {"status": "pass", "reason": "r", "author": "A"}),
+    (
+        "POST",
+        "/review-sets",
+        {"name": "x", "questions": ["correctness"], "reviewers": ["A"], "run_ids": ["{run}"]},
+    ),
     ("POST", "/runs", {"dataset_version_id": "{version}", "config_id": "{config}"}),
 ]
 
 
+def fill(value, ids):
+    if isinstance(value, dict):
+        return {k: fill(v, ids) for k, v in value.items()}
+    if isinstance(value, list):
+        return [fill(v, ids) for v in value]
+    return value.format(**ids) if isinstance(value, str) else value
+
+
 def test_other_project_gets_404(intruder, theirs):
     for method, path, body in REQUESTS:
-        body = {k: v.format(**theirs) if isinstance(v, str) else v for k, v in body.items()} if body else None
+        body = fill(body, theirs)
         r = intruder.request(method, path.format(**theirs), json=body, headers={"Idempotency-Key": "x"})
         assert r.status_code == 404, (method, path, r.status_code)
     files = {"file": ("a.jsonl", b"{}")}
@@ -66,7 +90,7 @@ def test_other_project_gets_404(intruder, theirs):
 
 
 def test_lists_show_only_the_callers_rows(intruder, theirs):
-    for path in ("/datasets", "/runs", "/configs", "/gate-policies", "/traces"):
+    for path in ("/datasets", "/runs", "/configs", "/gate-policies", "/traces", "/review-sets"):
         assert ok(intruder.get(path))["items"] == [], path
 
 

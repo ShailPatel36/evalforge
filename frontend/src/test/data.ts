@@ -18,7 +18,7 @@ export const ADMIN_SESSION: Schema<'SessionOut'> = {
 export const page = <T,>(...items: T[]) => ({ items, next_cursor: null })
 
 export const metric = (passed: number, failed: number, more: Partial<Schema<'EvaluatorMetric'>> = {}) => {
-  const m = { errors: 0, missing: 0, not_applicable: 0, ...more }
+  const m = { errors: 0, missing: 0, not_applicable: 0, overridden: 0, pass_rate_with_overrides: null, ...more }
   const scored = passed + failed
   const applicable = scored + m.errors + m.missing
   return {
@@ -94,6 +94,7 @@ export const cases = (items: Schema<'RunCaseRow'>[], matched = items.length, tot
   ({ items, matched, total, next_cursor: next } satisfies Schema<'RunCasePage'>)
 
 export const result = (name: string, status: string, more: Partial<Schema<'ResultOut'>> = {}) => ({
+  id: `res-${name}`,
   name,
   status,
   score: status === 'pass' ? 1 : status === 'fail' ? 0 : null,
@@ -103,6 +104,7 @@ export const result = (name: string, status: string, more: Partial<Schema<'Resul
   judge_latency_ms: null,
   simulated: false,
   evaluator_version: '9fae24fa6aa203fd',
+  overrides: [],
   ...more,
 } satisfies Schema<'ResultOut'>)
 
@@ -237,4 +239,21 @@ export const datasetVersion = (id: string, number: number, more: Partial<Schema<
 export const testCase = (id: string, more: Partial<Schema<'CaseIn'>> = {}): Schema<'CaseIn'> => ({
   case_id: id, input: `Question ${id}`, expected_output: `Answer ${id}`, reference_context: [], expected_tool_calls: null,
   tags: ['help'], difficulty: 'easy', metadata: {}, ...more,
+})
+
+export const reviewSet = (more: Partial<Schema<'ReviewSetOut'>> = {}): Schema<'ReviewSetOut'> => ({
+  id: 's1', name: 'calibration', questions: ['correctness', 'groundedness'], reviewers: ['Ann', 'Bo'],
+  created_at: '2026-12-01T10:00:00Z', items: 3, progress: { Ann: 1, Bo: 0 }, ...more,
+})
+export const reviewRow = (position: number, more: Partial<Schema<'ReviewItemRow'>> = {}): Schema<'ReviewItemRow'> => ({
+  id: `i${position}`, position, input: `Question ${position}?`, rated: false, needs_decision: null, ...more,
+})
+export const rating = (reviewer: string, question: 'correctness' | 'groundedness', verdict: 'pass' | 'fail' | 'unsure', note = ''): Schema<'RatingOut'> => ({
+  reviewer, question, verdict, note, created_at: '2026-12-01T12:00:00Z',
+})
+export const reviewItem = (position: number, more: Partial<Schema<'ReviewItemOut'>> = {}): Schema<'ReviewItemOut'> => ({
+  id: `i${position}`, set_id: 's1', set_name: 'calibration', position, total: 3, questions: ['correctness', 'groundedness'],
+  input: `Question ${position}?`, expected_output: 'Within 5 working days.', reference_context: [{ doc_id: 'refund-timing', text: 'Refunds take 5 working days.' }],
+  retrieved: [{ doc_id: 'returns-policy', text: 'Returns are free.' }], tool_calls: [], output: `Answer number ${position}`,
+  own: [], others: null, final: null, needs_decision: null, ...more,
 })
