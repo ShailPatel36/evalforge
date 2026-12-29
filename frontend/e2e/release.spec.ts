@@ -134,13 +134,14 @@ test('signing out ends the session', async ({ page, request }) => {
 })
 
 test('a revoked key sends an open page to sign-in, and back to the same page', async ({ page, request }) => {
-  const admin = { headers: { Authorization: `Bearer ${ADMIN_KEY}` } }
+  const admin = { headers: { Authorization: `Bearer ${ADMIN_KEY}` }, maxRetries: 2 } // the server closes a connection that was idle
   const keys = `/projects/${demo.project_id}/api-keys`
   const { key } = await (await request.post(keys, { ...admin, data: { name: 'to revoke', scopes: ['read'] } })).json()
   await haveSession(page, key)
-  await page.goto(`/app/p/${demo.project_id}/runs/${demo.runs.good}`)
+  // The whole page first: a part that still loads would meet the revoked key and open sign-in before the click below.
+  await page.goto(`/app/p/${demo.project_id}/runs/${demo.runs.good}`, { waitUntil: 'networkidle' })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('support-assistant v1')
-  const { items } = await (await request.get(keys, admin)).json()
+  const { items } = await (await request.get(`${keys}?limit=200`, admin)).json()
   const { id } = items.find((k: { last4: string }) => k.last4 === key.slice(-4))
   await request.post(`${keys}/${id}/revoke`, admin)
   await page.getByRole('link', { name: 'Datasets' }).click()

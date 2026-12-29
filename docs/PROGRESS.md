@@ -136,8 +136,9 @@ One case can have several causes.
 
 ### Tests
 
-608 backend, 181 dashboard and 75 browser tests passed on 2026-12-28, on a development laptop. They have not run on
-GitHub Actions yet. The new browser tests cover:
+611 backend, 181 dashboard and 75 browser tests passed on a development laptop. In the first run on GitHub Actions, on
+2026-12-29, all passed except one browser test, which clicked while the page was still loading. The test is corrected.
+The new browser tests cover:
 
 - **From a failure to a test:** see that the weak version fails mostly because the right document was not found, open
   such a case, propose it, approve it into a draft, and follow it back to its trace.
