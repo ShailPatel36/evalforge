@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from evalforge.api.deps import Db, Reader, Writer
 from evalforge.api.paging import Cursor, Limit, Page, newest_first, paginate
 from evalforge.api.schemas import (
+    AgreementOut,
     FoundDocument,
     OverrideIn,
     OverrideOut,
@@ -22,6 +23,7 @@ from evalforge.api.schemas import (
 from evalforge.datasets.service import to_case_in
 from evalforge.models import Case, ReviewItem, ReviewSet, RunCase
 from evalforge.projects import get_owned
+from evalforge.reviews.judges import judge_agreement
 from evalforge.reviews.service import (
     add_override,
     add_ratings,
@@ -71,6 +73,19 @@ def list_all(db: Db, project_id: Reader, limit: Limit = 50, cursor: Cursor = Non
 @router.get("/review-sets/{set_id}")
 def detail(set_id: uuid.UUID, db: Db, project_id: Reader) -> ReviewSetOut:
     return _sets_out(db, [get_owned(db, ReviewSet, set_id, project_id)])[0]
+
+
+@router.get("/review-sets/{set_id}/agreement")
+def agreement(set_id: uuid.UUID, db: Db, project_id: Reader) -> AgreementOut:
+    """How often each judge agrees with the reviewers. Only answers that every reviewer has rated are used."""
+    review = get_owned(db, ReviewSet, set_id, project_id)
+    return AgreementOut(
+        set_id=review.id,
+        set_name=review.name,
+        items=progress(db, [review])[review.id][0],
+        reviewers=review.reviewers,
+        questions=judge_agreement(db, review),
+    )
 
 
 @router.get("/review-sets/{set_id}/items")

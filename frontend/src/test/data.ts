@@ -257,3 +257,15 @@ export const reviewItem = (position: number, more: Partial<Schema<'ReviewItemOut
   retrieved: [{ doc_id: 'returns-policy', text: 'Returns are free.' }], tool_calls: [], output: `Answer number ${position}`,
   own: [], others: null, final: null, needs_decision: null, ...more,
 })
+type Judge = Schema<'JudgeAgreement'>
+export const judge = (more: Partial<Judge> = {}): Judge => ({
+  evaluator: 'judge_correctness', evaluator_version_id: 'v1', judge_model: 'mock', simulated: true, status: 'done',
+  n: 40, agree: 30, rate: 0.75, rate_low: 0.6, rate_high: 0.875, kappa: 0.4667, kappa_low: 0.18, kappa_high: 0.72,
+  both_pass: 20, both_fail: 10, only_judge_passes: 7, only_person_passes: 3, note: '',
+  unrated: 0, undecided: 0, unsure: 0, judge_error: 0, not_judged: 0,
+  differences: [{ item_id: 'i2', position: 2, input: 'Question 2?', judge: 'pass', person: 'fail', judge_reason: 'All terms match', run_id: 'r1', run_case_id: 'rc9' }],
+  ...more,
+})
+export const agreement = (questions: Schema<'QuestionAgreement'>[]): Schema<'AgreementOut'> => ({
+  set_id: 's1', set_name: 'calibration', items: 40, reviewers: ['Ann', 'Bo'], questions,
+})

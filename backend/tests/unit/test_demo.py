@@ -1,6 +1,7 @@
 import ast
 import json
 import re
+import uuid
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from evalforge.adapters.base import AdapterResponse
 from evalforge.datasets.importer import parse_cases
 from evalforge.evaluators.base import EvaluatorSpec
 from evalforge.evaluators.registry import build_evaluators
+from evalforge.reviews.answers import answer_hash
 
 DEMO = Path(__file__).parents[3] / "demo"
 CASES = parse_cases((DEMO / "data" / "support_v1.jsonl").read_bytes(), "jsonl")
@@ -139,3 +141,39 @@ def test_demo_configurations_use_the_same_evaluators():
         for v in ("good", "weak", "fixed")
     ]
     assert suites[0] == suites[1] == suites[2]
+
+
+def calibration():
+    cases = parse_cases((DEMO / "data" / "calibration_v1.jsonl").read_bytes(), "jsonl")
+    assert len(cases.valid) == 24 and not cases.errors and not cases.duplicates
+    return cases.valid
+
+
+def test_calibration_questions_are_new():
+    def plain(cases):
+        return {" ".join(re.findall(r"\w+", c.input.lower())) for c in cases}
+
+    cases, articles = calibration(), {a.doc_id: a.text for a in load_articles()}
+    assert len(plain(cases)) == 24 and not plain(cases) & plain(CASES.valid)
+    assert all(c.expected_output for c in cases)
+    assert all(r.text in articles[r.doc_id] for c in cases for r in c.reference_context)
+
+
+def test_calibration_gives_enough_different_answers():
+    answers = set()
+    for case in calibration():
+        for app in (answer_good, answer_weak):
+            reply = ask(app, case).model_dump(mode="json")
+            pk = uuid.uuid5(uuid.NAMESPACE_OID, case.case_id)
+            answers.add(answer_hash(pk, reply["output"], reply["retrieved"], reply["tool_calls"]))
+    assert 35 <= len(answers) <= 48
+
+
+def test_calibration_uses_the_judges_of_the_demo():
+    for version in ("good", "weak"):
+        demo, own = (
+            json.loads((DEMO / "configs" / f"{prefix}{version}.json").read_text(encoding="utf-8"))
+            for prefix in ("", "calibration_")
+        )
+        judges = [e for e in demo["evaluators"] if e["name"].startswith("judge_")]
+        assert own["evaluators"] == judges and own["adapter"] == demo["adapter"]

@@ -3,14 +3,17 @@ import html
 import io
 import json
 import re
+from collections.abc import Mapping
 from typing import Any, Literal
 
 from evalforge.analysis.compare import Comparison
 from evalforge.analysis.diagnosis import LABELS
 from evalforge.analysis.metrics import RunSummary, RunView
 from evalforge.gates.policy import GateDecision
+from evalforge.reviews.judges import JudgeCheck
 
 ReportFormat = Literal["json", "csv", "markdown"]
+Checks = Mapping[str, JudgeCheck | None]  # by judge. None: people have not checked it
 
 
 def render_report(
@@ -19,12 +22,13 @@ def render_report(
     comparison: Comparison | None,
     decision: GateDecision | None,
     fmt: ReportFormat,
+    calibration: Checks | None = None,
 ) -> str:
     if fmt == "json":
-        return _json(view, summary, comparison, decision)
+        return _json(view, summary, comparison, decision, calibration or {})
     if fmt == "csv":
         return _csv(view)
-    return _markdown(view, summary, comparison, decision)
+    return _markdown(view, summary, comparison, decision, calibration or {})
 
 
 def _simulated(summary: RunSummary, comparison: Comparison | None) -> bool:
@@ -32,7 +36,11 @@ def _simulated(summary: RunSummary, comparison: Comparison | None) -> bool:
 
 
 def _json(
-    view: RunView, summary: RunSummary, comparison: Comparison | None, decision: GateDecision | None
+    view: RunView,
+    summary: RunSummary,
+    comparison: Comparison | None,
+    decision: GateDecision | None,
+    calibration: Checks,
 ) -> str:
     body = {
         "run_id": str(view.run_id),
@@ -41,6 +49,7 @@ def _json(
         "summary": summary.model_dump(mode="json"),
         "comparison": comparison.model_dump(mode="json") if comparison else None,
         "gate": decision.model_dump(mode="json") if decision else None,
+        "calibration": {k: c.model_dump(mode="json") if c else None for k, c in calibration.items()},
         "cases": [c.model_dump(mode="json") for c in view.cases],
     }
     return json.dumps(body, indent=2, ensure_ascii=False)
@@ -114,8 +123,22 @@ def _number(value: Any, unit: str) -> str:
     return "unavailable" if value is None else f"{value:.6g} {unit}"
 
 
+def _judge_row(name: str, check: JudgeCheck | None) -> list[Any]:
+    if check is None:
+        return [name, "not done", "not done", ""]
+    r = check.result
+    kappa = "unavailable" if r.kappa is None else f"{r.kappa:.2f}"
+    if r.kappa_low is not None and r.kappa_high is not None:
+        kappa += f" ({r.kappa_low:.2f} to {r.kappa_high:.2f})"
+    return [name, f"{r.agree} of {r.n} answers", f"{kappa}. {r.note}" if r.note else kappa, check.review]
+
+
 def _markdown(
-    view: RunView, summary: RunSummary, comparison: Comparison | None, decision: GateDecision | None
+    view: RunView,
+    summary: RunSummary,
+    comparison: Comparison | None,
+    decision: GateDecision | None,
+    calibration: Checks,
 ) -> str:
     lines = ["# EvalForge report", ""]
     if _simulated(summary, comparison):
@@ -207,6 +230,13 @@ def _markdown(
                     for r in shown
                 ],
             )
+    if calibration:
+        lines += ["## Judges checked by people", ""]
+        lines += ["People rated answers without seeing a score. This is how often each judge agreed.", ""]
+        lines += _table(
+            ["Judge", "Agreed with people", "Cohen's kappa (95% interval)", "Review"],
+            [_judge_row(name, check) for name, check in calibration.items()],
+        )
     lines += ["## What was tested", ""]
     lines += _table(
         ["Item", "Value"], [[k, json.dumps(v, ensure_ascii=False)] for k, v in view.provenance.items()]

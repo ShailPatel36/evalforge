@@ -11,6 +11,7 @@ from evalforge.datasets.importer import CaseIn
 from evalforge.evaluators.registry import EvaluatorKind
 from evalforge.gates.policy import Check
 from evalforge.projects import Scope
+from evalforge.reviews.judges import QuestionAgreement
 from evalforge.reviews.service import Question, Select, Verdict
 from evalforge.runs.service import RunLimits
 
@@ -236,6 +237,14 @@ class ReviewSetOut(BaseModel):
     created_at: datetime
     items: int
     progress: dict[str, int] = Field(description="Answers each reviewer has rated in full")
+
+
+class AgreementOut(BaseModel):
+    set_id: uuid.UUID
+    set_name: str
+    items: int
+    reviewers: list[str]
+    questions: list[QuestionAgreement]
 
 
 class ReviewItemRow(BaseModel):

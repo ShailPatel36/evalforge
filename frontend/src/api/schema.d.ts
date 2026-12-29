@@ -464,6 +464,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review-sets/{set_id}/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agreement
+         * @description How often each judge agrees with the reviewers. Only answers that every reviewer has rated are used.
+         */
+        get: operations["agreement_review_sets__set_id__agreement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/review-sets/{set_id}/items": {
         parameters: {
             query?: never;
@@ -698,6 +718,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgreementOut */
+        AgreementOut: {
+            /** Items */
+            items: number;
+            /** Questions */
+            questions: components["schemas"]["QuestionAgreement"][];
+            /** Reviewers */
+            reviewers: string[];
+            /**
+             * Set Id
+             * Format: uuid
+             */
+            set_id: string;
+            /** Set Name */
+            set_name: string;
+        };
         /** ApiKeyIn */
         ApiKeyIn: {
             /**
@@ -914,6 +950,40 @@ export interface components {
              */
             versions: components["schemas"]["VersionOut"][];
         };
+        /** Difference */
+        Difference: {
+            /** Input */
+            input: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Judge
+             * @enum {string}
+             */
+            judge: "pass" | "fail";
+            /** Judge Reason */
+            judge_reason: string;
+            /**
+             * Person
+             * @enum {string}
+             */
+            person: "pass" | "fail";
+            /** Position */
+            position: number;
+            /**
+             * Run Case Id
+             * Format: uuid
+             */
+            run_case_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
         /** EvaluatorInfo */
         EvaluatorInfo: {
             /** Description */
@@ -1073,6 +1143,69 @@ export interface components {
              * @default []
              */
             valid: components["schemas"]["CaseIn"][];
+        };
+        /**
+         * JudgeAgreement
+         * @description Every answer in the review is in exactly one of n, unrated, undecided, unsure, judge_error, not_judged.
+         */
+        JudgeAgreement: {
+            /** Agree */
+            agree: number;
+            /** Both Fail */
+            both_fail: number;
+            /** Both Pass */
+            both_pass: number;
+            /** Differences */
+            differences: components["schemas"]["Difference"][];
+            /** Evaluator */
+            evaluator: string;
+            /**
+             * Evaluator Version Id
+             * Format: uuid
+             */
+            evaluator_version_id: string;
+            /** Judge Error */
+            judge_error: number;
+            /** Judge Model */
+            judge_model: string;
+            /** Kappa */
+            kappa: number | null;
+            /** Kappa High */
+            kappa_high: number | null;
+            /** Kappa Low */
+            kappa_low: number | null;
+            /** N */
+            n: number;
+            /** Not Judged */
+            not_judged: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Only Judge Passes */
+            only_judge_passes: number;
+            /** Only Person Passes */
+            only_person_passes: number;
+            /** Rate */
+            rate: number | null;
+            /** Rate High */
+            rate_high: number | null;
+            /** Rate Low */
+            rate_low: number | null;
+            /** Simulated */
+            simulated: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "not_done";
+            /** Undecided */
+            undecided: number;
+            /** Unrated */
+            unrated: number;
+            /** Unsure */
+            unsure: number;
         };
         /** MetricDelta */
         MetricDelta: {
@@ -1288,6 +1421,16 @@ export interface components {
              * @enum {string}
              */
             type: "python";
+        };
+        /** QuestionAgreement */
+        QuestionAgreement: {
+            /** Judges */
+            judges: components["schemas"]["JudgeAgreement"][];
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "correctness" | "groundedness";
         };
         /** RatingOut */
         RatingOut: {
@@ -3242,6 +3385,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewSetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    agreement_review_sets__set_id__agreement_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementOut"];
                 };
             };
             /** @description Validation Error */

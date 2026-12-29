@@ -225,6 +225,7 @@ export function ReviewSetPage() {
             </tbody>
           </table>
         </TableBox>
+        <p><Link to={`${base}/${setId}/agreement`}>Compare the judges with the reviewers</Link></p>
         <p className="quiet">{`Each answer is rated on: ${questions.map((q) => QUESTIONS[q].ask).join(' ')}`}</p>
       </Part>
       {who && <Answers key={who} setId={setId} who={who} />}

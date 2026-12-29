@@ -14,6 +14,7 @@ import { NewRunPage } from './pages/new-run'
 import { PoliciesPage } from './pages/policies'
 import { PolicyFormPage } from './pages/policy-form'
 import { ProjectsPage } from './pages/projects'
+import { AgreementPage } from './pages/agreement'
 import { ReviewItemPage } from './pages/review-item'
 import { ReviewFormPage, ReviewSetPage, ReviewsPage } from './pages/reviews'
 import { RunPage } from './pages/run'
@@ -107,6 +108,7 @@ export const routes: RouteObject[] = [
               { path: 'reviews', element: <ReviewsPage /> },
               { path: 'reviews/new', element: <ReviewFormPage /> },
               { path: 'reviews/:setId', element: <ReviewSetPage /> },
+              { path: 'reviews/:setId/agreement', element: <AgreementPage /> },
               { path: 'reviews/:setId/rate/:itemId?', element: <ReviewItemPage /> },
               { path: 'datasets', element: <DatasetsPage /> },
               { path: 'datasets/:datasetId/import', element: <DatasetImportPage /> },

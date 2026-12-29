@@ -2,10 +2,12 @@ import csv
 import io
 import json
 
+from evalforge.analysis.agreement import agreement
 from evalforge.analysis.compare import compare
 from evalforge.analysis.metrics import summarize
 from evalforge.gates.policy import PolicyIn, evaluate_policy
 from evalforge.reports import render_report
+from evalforge.reviews.judges import JudgeCheck
 from tests.unit.views import EVALUATOR, case, many, view
 
 BASE = view(many("p" * 12))
@@ -97,3 +99,20 @@ def test_reports_say_why_cases_failed():
     assert "A case can have several causes" in md
     assert json.loads(render("json"))["summary"]["causes"] == {"app_failed": 1, "not_known": 2}
     assert "Why cases failed" not in render("markdown", view(many("ppp")))
+
+
+def test_reports_say_whether_a_judge_was_checked_by_people():
+    s = summarize(CAND)
+    checked = JudgeCheck(
+        review="calibration",
+        judge_model="m",
+        simulated=False,
+        result=agreement([(True, True)] * 20 + [(False, False)] * 10 + [(True, False)] * 10),
+    )
+    calibration = {"judge_correctness": checked, "judge_groundedness": None}
+    md = render_report(CAND, s, None, None, "markdown", calibration)
+    assert "| judge_correctness | 30 of 40 answers | 0.50 " in md
+    assert "| judge_groundedness | not done | not done |" in md
+    data = json.loads(render_report(CAND, s, None, None, "json", calibration))["calibration"]
+    assert data["judge_correctness"]["result"]["n"] == 40 and data["judge_groundedness"] is None
+    assert "checked by people" not in render("markdown")  # this run used no judge

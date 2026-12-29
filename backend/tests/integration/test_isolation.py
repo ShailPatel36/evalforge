@@ -59,6 +59,7 @@ REQUESTS = [
     ("POST", "/dataset-versions/{version}/publish", None),
     ("POST", "/dataset-versions/{version}/clone", None),
     ("GET", "/review-sets/{set}", None),
+    ("GET", "/review-sets/{set}/agreement", None),
     ("GET", "/review-sets/{set}/items?reviewer=A", None),
     ("GET", "/review-items/{item}?reviewer=A", None),
     ("POST", "/review-items/{item}/ratings", {"reviewer": "A", "answers": {"correctness": "pass"}}),

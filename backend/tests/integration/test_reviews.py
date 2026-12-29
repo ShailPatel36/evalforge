@@ -350,3 +350,109 @@ def test_every_answered_case_has_a_hash_of_what_is_stored(client, db, review):  
         assert r.answer_hash == answer_hash(
             r.case_pk, r.output, r.response["retrieved"], r.response["tool_calls"]
         )
+
+
+# --- the judge against people
+
+
+def agree(client, set_id):  # noqa: F811
+    """The judges of each question, by question."""
+    body = ok(client.get(f"/review-sets/{set_id}/agreement"))
+    return {q["question"]: q["judges"] for q in body["questions"]}
+
+
+COUNTS = ("n", "unrated", "undecided", "unsure", "judge_error", "not_judged")
+
+
+def counts(judge):
+    return {k: judge[k] for k in COUNTS if judge[k]}
+
+
+def answer_of(client, item_id):  # noqa: F811
+    return item(client, item_id)["output"]
+
+
+def test_agreement_before_any_rating_is_not_done(client, review):  # noqa: F811
+    judges = agree(client, review.set)
+    [judge] = judges["correctness"]
+    assert (judge["status"], judge["n"], judge["rate"], judge["kappa"]) == ("not_done", 0, None, None)
+    assert counts(judge) == {"unrated": 6} and judge["differences"] == []
+    assert (judge["judge_model"], judge["simulated"]) == ("mock", True)
+    assert judges["groundedness"] == []  # no judge of these runs answers that question
+
+
+def test_agreement_counts_and_links_the_differences(client, review):  # noqa: F811
+    for item_id in review.items:
+        verdict = "fail" if answer_of(client, item_id) == "wrong" else "pass"
+        for who in "AB":
+            ok(rate(client, item_id, who, correctness=verdict), 201)
+    [judge] = agree(client, review.set)["correctness"]
+    assert (judge["status"], judge["n"], judge["agree"], judge["differences"]) == ("done", 6, 6, [])
+    assert judge["note"] == "Too few rated answers" and judge["kappa"] is None
+    # Now both people see one right answer as wrong, and the judge does not.
+    right = next(i for i in review.items if answer_of(client, i) != "wrong")
+    for who in "AB":
+        ok(rate(client, right, who, correctness="fail"), 201)
+    [judge] = agree(client, review.set)["correctness"]
+    [found] = judge["differences"]
+    assert (judge["agree"], judge["only_judge_passes"], found["item_id"]) == (5, 1, right)
+    assert (found["judge"], found["person"], found["run_id"]) == ("pass", "fail", review.run_ids[0])
+    case = ok(client.get(f"/run-cases/{found['run_case_id']}"))
+    assert case["run_id"] == review.run_ids[0] and case["case"]["input"] == found["input"]
+
+
+def test_disagreement_without_a_decision_is_left_out_and_counted(client, review):  # noqa: F811
+    first, second, third = review.items[:3]
+    ok(rate(client, first, "A"), 201)  # B has not rated it, so it must not show what A said
+    ok(rate(client, second, "A", correctness="pass"), 201)
+    ok(rate(client, second, "B", correctness="fail"), 201)
+    for who in "AB":
+        ok(rate(client, third, who, correctness="unsure"), 201)
+    [judge] = agree(client, review.set)["correctness"]
+    assert counts(judge) == {"unrated": 4, "undecided": 1, "unsure": 1}
+    ok(rate(client, second, "A", correctness="fail", groundedness=None, note="Late", final=True), 201)
+    [judge] = agree(client, review.set)["correctness"]
+    assert counts(judge) == {"n": 1, "unrated": 4, "unsure": 1}
+
+
+def test_two_judges_are_compared_with_the_same_ratings(client):  # noqa: F811
+    body = setup_run(client, evaluators=("judge_correctness",))
+    strict = {"name": "c", "adapter": {"type": "mock"}, "model": "mock"}
+    strict["evaluators"] = [{"name": "judge_correctness", "params": {"pass_mark": 0.3}}]
+    first = ok(start(client, body, "a"), 202)["id"]
+    execute(first, App(output="alpha0 other"))  # half right for c000
+    made = ok(new_set(client, [first], reviewers=["A"], questions=["correctness"]), 201)
+    for i in items(client, made["id"]):
+        ok(rate(client, i["id"], correctness="fail", groundedness=None), 201)
+    # The second judge scores the same answers later, in a run that is not part of the review.
+    config = ok(client.post("/configs", json=strict), 201)["id"]
+    second = ok(start(client, body | {"config_id": config}, "b"), 202)["id"]
+    execute(second, App(output="alpha0 other"))
+    one, two = agree(client, made["id"])["correctness"]
+    assert one["evaluator_version_id"] != two["evaluator_version_id"] and one["n"] == two["n"] == 3
+    assert {one["agree"], two["agree"]} == {3, 2}
+
+
+def test_an_answer_the_judge_could_not_score_is_not_a_disagreement(client):  # noqa: F811
+    # The app found nothing and called no tool, so groundedness is an evaluation error.
+    body = setup_run(client, evaluators=("judge_groundedness",))
+    run = ok(start(client, body), 202)["id"]
+    execute(run)
+    made = ok(new_set(client, [run], reviewers=["A"]), 201)
+    for i in items(client, made["id"]):
+        ok(rate(client, i["id"]), 201)
+    judges = agree(client, made["id"])
+    [judge] = judges["groundedness"]
+    assert judge["status"] == "not_done" and counts(judge) == {"judge_error": 3}
+    assert judges["correctness"] == []
+
+
+def test_a_report_shows_the_check_of_its_judge(client, review):  # noqa: F811
+    def report():
+        return client.get(f"/runs/{review.run_ids[1]}/export", params={"format": "markdown"}).text
+
+    assert "| judge_correctness | not done | not done |" in report()
+    for item_id in review.items:
+        for who in "AB":
+            ok(rate(client, item_id, who), 201)
+    assert "| judge_correctness | 3 of 6 answers | unavailable. Too few rated answers |" in report()

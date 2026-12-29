@@ -40,6 +40,7 @@ from evalforge.models import (
 )
 from evalforge.projects import get_owned
 from evalforge.reports import ReportFormat, render_report
+from evalforge.reviews.judges import check_judges
 from evalforge.reviews.service import load_overrides
 from evalforge.runs.service import create_run, request_cancel, run_progress
 
@@ -288,9 +289,10 @@ def export(
         checks = [Check.model_validate(c) for c in stored.checks]
         decision = GateDecision(passed=stored.passed, checks=checks)
     comparison = compare(load_run_view(db, baseline, project_id), view) if baseline else None
+    checks_of_judges = check_judges(db, project_id, view.evaluator_versions) if format != "csv" else {}
     media, extension = _MEDIA[format]
     return Response(
-        render_report(view, summarize(view), comparison, decision, format),
+        render_report(view, summarize(view), comparison, decision, format, checks_of_judges),
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="run-{run_id}.{extension}"'},
     )
