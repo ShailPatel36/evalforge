@@ -15,7 +15,8 @@ x-backend: &backend
     EVALFORGE_CALLABLE_ALLOWLIST: >-
       ["demo.support_assistant.app:answer_good", "demo.support_assistant.app:answer_weak",
       "demo.support_assistant.app:answer_fixed", "demo.support_assistant.agent:answer_agent_good",
-      "demo.support_assistant.agent:answer_agent_weak"]
+      "demo.support_assistant.agent:answer_agent_weak", "demo.support_assistant.gemini:answer_gemini_good",
+      "demo.support_assistant.gemini:answer_gemini_weak"]
     EVALFORGE_EVALUATOR_ALLOWLIST: >-
       ["demo.custom_evaluators:NoPromises"]
 
@@ -48,6 +49,9 @@ services:
     environment:
       <<: *env
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      DEMO_GEMINI_MODEL: ${DEMO_GEMINI_MODEL:-gemini-3.1-flash-lite}
+      DEMO_GEMINI_MAX_CALLS: ${DEMO_GEMINI_MAX_CALLS:-25}
+      DEMO_GEMINI_PAUSE_S: ${DEMO_GEMINI_PAUSE_S:-6}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

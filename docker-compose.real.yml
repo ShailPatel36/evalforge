@@ -1,0 +1,15 @@
+# A third, separate stack for the real Gemini sample, with its own database. How to run it: demo/real_sample.py.
+# Only here is the provider set to gemini, so .env can stay on mock.
+x-real: &real
+  EVALFORGE_LLM_PROVIDER: gemini
+
+services:
+  api:
+    ports: !override ["127.0.0.1:8022:8020"]
+    environment: *real
+  worker:
+    environment: *real
+  db:
+    ports: !reset []
+  redis:
+    ports: !reset []

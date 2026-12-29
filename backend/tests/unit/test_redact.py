@@ -25,7 +25,9 @@ def test_phone_is_redacted(phone):
     assert redact(f"call {phone} now") == "call [REDACTED:phone] now"
 
 
-@pytest.mark.parametrize("text", ["on 2026-12-27 at 10:30", "order 1002-55", "costs 129.99", "1234567890"])
+@pytest.mark.parametrize(
+    "text", ["on 2026-12-27 at 10:30", "order 1002-55", "costs 129.99", "1234567890", "see FAQ.returns"]
+)
 def test_ordinary_numbers_are_kept(text):
     assert redact(text) == text
 
@@ -35,6 +37,7 @@ def test_ordinary_numbers_are_kept(text):
     [
         "sk-abcdefghijklmnopqrst1234",
         "AIza" + "a1B2c3D4e5" * 3 + "fghij",
+        "AQ." + "a1B2_c3D4-" * 4 + "e5F6",
         "ghp_" + "a" * 36,
         "ef_" + "Ab1-_" * 8,
         "eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl",

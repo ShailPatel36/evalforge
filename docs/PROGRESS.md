@@ -107,7 +107,9 @@ findings and eight minor ones. Fixed, each with a test that failed first:
 Done: causes of failures, search and citation checks, agent checks, your own evaluators, blind reviews, overrides,
 agreement between judges and reviewers, and turning a failure into a test case.
 
-**Not done:** the calibration by a person and the real Gemini sample. No judge here has been checked against human
+**Not done:** the calibration by a person and the real Gemini sample. For the sample, a version of the demo app that
+writes with Gemini is built, and one single case was run with the real Gemini on 2026-12-29 (1 app call and 2 judge
+calls) to see that it works. One case says nothing about quality. No judge here has been checked against human
 ratings yet. The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
 
 ### Demo results

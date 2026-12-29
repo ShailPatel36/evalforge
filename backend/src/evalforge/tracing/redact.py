@@ -15,6 +15,7 @@ _SECRET_TEXT = re.compile(
     r"|\bBearer\s+\S+"
     r"|\bsk-[A-Za-z0-9_-]{16,}"
     r"|\bAIza[A-Za-z0-9_-]{30,}"
+    r"|\bAQ\.[A-Za-z0-9_-]{30,}"  # Google's newer keys
     r"|\bgh[pousr]_[A-Za-z0-9]{20,}"
     r"|\bAKIA[A-Z0-9]{16}\b"
     r"|\bef_[A-Za-z0-9_-]{20,}"
