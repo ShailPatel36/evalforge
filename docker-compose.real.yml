@@ -2,6 +2,9 @@
 # Only here is the provider set to gemini, so .env can stay on mock.
 x-real: &real
   EVALFORGE_LLM_PROVIDER: gemini
+  # Well under the free limit that several sites report for Flash-Lite (500 a day). Check yours before a run.
+  EVALFORGE_LLM_RPM: 10
+  EVALFORGE_LLM_RPD: 200
 
 services:
   api:

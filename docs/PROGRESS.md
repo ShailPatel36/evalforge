@@ -107,9 +107,10 @@ findings and eight minor ones. Fixed, each with a test that failed first:
 Done: causes of failures, search and citation checks, agent checks, your own evaluators, blind reviews, overrides,
 agreement between judges and reviewers, and turning a failure into a test case.
 
-**Not done:** the calibration by a person and the real Gemini sample. For the sample, a version of the demo app that
-writes with Gemini is built, and one single case was run with the real Gemini on 2026-12-29 (1 app call and 2 judge
-calls) to see that it works. One case says nothing about quality. No judge here has been checked against human
+**Real Gemini sample:** run on 2026-12-29 with 10 questions and two versions. See [the results](results/README.md).
+Gemini has also judged the calibration answers; its verdicts stay unpublished until a person has rated them.
+
+**Not done:** the calibration by a person. No judge here has been checked against human
 ratings yet. The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
 
 ### Demo results
@@ -198,7 +199,6 @@ ones. All are fixed. The faults in the code each got a test that failed first:
 
 ## Next
 
-- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): the real Gemini sample and the calibration
-  by a person
+- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): the calibration by a person
 - [Phase 4](superpowers/plans/2026-12-28-phase-4-showcase.md), not started: public view-only demo, pictures, diagram,
   demo script
