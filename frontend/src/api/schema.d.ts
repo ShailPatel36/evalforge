@@ -1466,11 +1466,11 @@ export interface components {
                 [key: string]: components["schemas"]["EvaluatorMetric"];
             };
             /** Input Tokens */
-            input_tokens: number;
+            input_tokens: number | null;
             /** Judge Cost Usd */
-            judge_cost_usd: string;
+            judge_cost_usd: string | null;
             /** Output Tokens */
-            output_tokens: number;
+            output_tokens: number | null;
             /** P50 Ms */
             p50_ms: number | null;
             /** P95 Ms */

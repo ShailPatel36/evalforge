@@ -88,8 +88,10 @@ def list_all(
 @router.get("/runs/{run_id}")
 def detail(run_id: uuid.UUID, db: Db, project_id: Reader, tag: str | None = None) -> RunDetail:
     """With a tag, `summary` covers only the cases with that tag."""
+    # The status is read first. If the run ends meanwhile, the reply says it is still going and the page asks
+    # again. Read last, a final status could come with older totals, and those would stay on screen.
+    run = RunOut.model_validate(get_owned(db, Run, run_id, project_id))
     view = load_run_view(db, run_id, project_id)
-    run = RunOut.model_validate(db.get_one(Run, run_id))
     return RunDetail(
         **run.model_dump(),
         progress=run_progress(db, run_id),

@@ -153,7 +153,13 @@ def _markdown(
         [
             ["Latency p50", _number(summary.p50_ms, "ms")],
             ["Latency p95", _number(summary.p95_ms, "ms")],
-            ["Tokens in / out", f"{summary.input_tokens} / {summary.output_tokens}"],
+            [
+                "Tokens in / out",
+                " / ".join(
+                    "unavailable" if n is None else str(n)
+                    for n in (summary.input_tokens, summary.output_tokens)
+                ),
+            ],
             ["Estimated app cost per case", _number(summary.avg_app_cost_usd, "USD")],
             ["Estimated judge cost, total", _number(summary.judge_cost_usd, "USD")],
         ],

@@ -124,3 +124,22 @@ test('export downloads the run with the decision on screen', async () => {
   await user.click(screen.getByRole('button', { name: 'CSV' }))
   expect(await screen.findByText('Database is busy')).toBeVisible()
 })
+
+test('a number that misses its limit never looks equal to it', async () => {
+  setup(page(gateResult({ checks: [
+    { name: 'min_pass_rate:tool_arguments', status: 'fail', actual: 22 / 27, limit: 0.815, reason: '0.814815, needs at least 0.815' },
+    { name: 'min_pass_rate:judge_correctness', status: 'pass', actual: 0.97549, limit: 0.9751, reason: '0.97549, needs at least 0.9751' },
+    { name: 'max_avg_cost_usd', status: 'fail', actual: 0.1249, limit: 0.1234, reason: '0.1249, needs at most 0.1234' },
+    { name: 'max_p95_ratio', status: 'fail', actual: 1.2004, limit: 1.2, reason: '1.2004, needs at most 1.2' },
+    { name: 'min_coverage:judge_correctness', status: 'pass', actual: 0.95, limit: 0.95, reason: '0.95, needs at least 0.95' },
+  ] })))
+  open('/p/p1/runs/r1')
+  const shown = (await checks()).map((r) => within(r).getAllByRole('cell').slice(1).map((c) => c.textContent))
+  expect(shown).toEqual([
+    ['81.48%', '81.5%', 'Needs at least 81.5%'],
+    ['$0.125', '$0.1234', 'Needs at most $0.1234'],
+    ['1.2004 times the baseline', '1.2 times the baseline', 'Needs at most 1.2 times the baseline'],
+    ['97.55%', '97.51%', 'Needs at least 97.51%'],
+    ['95%', '95%', 'Needs at least 95%'],
+  ])
+})

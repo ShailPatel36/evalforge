@@ -59,14 +59,27 @@ Every browser test also fails if a page breaks or asks another host for anything
 
 | Request | p50 | p95 |
 |---|---|---|
-| run list | 14 ms | 17 ms |
-| run summary | 37 ms | 121 ms |
-| case list, 100 cases | 33 ms | 66 ms |
-| one case | 10 ms | 12 ms |
-| one trace | 9 ms | 12 ms |
-| comparison | 57 ms | 136 ms |
+| run list | 25 ms | 35 ms |
+| run summary | 41 ms | 109 ms |
+| case list, 100 cases | 31 ms | 48 ms |
+| one case | 17 ms | 24 ms |
+| one trace | 14 ms | 16 ms |
+| comparison | 84 ms | 173 ms |
 
-Seven other read routes had a p95 of 26 ms or less.
+Seven other read routes had a p95 of 35 ms or less.
+
+### Independent review
+
+One review of the whole phase by a separate Claude agent that had not built it: nothing critical, four important
+findings and eight minor ones. Fixed, each with a test that failed first:
+
+- A run that ended while its page was open could keep older totals on screen.
+- 1.0 and 1 counted as different settings, so saving a configuration in the browser could make a false new version
+  and block a gate. Migration 0009 updates the stored hashes.
+- The gate could show the same rounded number as actual and limit, and still say Failed.
+- Tokens an app did not report, and judge costs that are not known, were shown as 0.
+- Four of the minor ones: the development address, the empty Runs page, long tags on a phone, and the notice about
+  runs that cannot be compared.
 
 ### Not tested yet
 
@@ -77,8 +90,12 @@ Seven other read routes had a p95 of 26 ms or less.
 
 ### Known limits of the dashboard
 
-- Whole numbers above 9,007,199,254,740,991 in case metadata lose digits when imported in the dashboard. The command
-  line keeps them.
+- Whole numbers above 9,007,199,254,740,991 in case metadata lose digits when a file is imported in the dashboard. The
+  command line keeps them. The dashboard's own forms refuse such numbers.
+- While a run of more than 100 cases is going, "Show more" falls back to the first 100 at each refresh.
+- Keys made before the dashboard existed have no name and no ending in the list.
+- A policy with a cost limit under 0.000001 dollars cannot be edited into a new version in the dashboard.
+- The case list of a dataset, filtered by tag, says how many cases are shown but not how many match.
 - A file just under 10 MB can pass the check and still be refused at the import step.
 - Previous and next on a case page load the case list 100 at a time, which is slow in runs with thousands of cases.
 - The run pickers list the newest 200 runs.

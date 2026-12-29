@@ -146,3 +146,29 @@ test('retrieval settings and tools are checked as you leave them', async () => {
   await user.click(save())
   expect(api.count('POST /configs')).toBe(0)
 })
+
+test('a new version keeps settings nobody touched exactly as they were', async () => {
+  const api = setup()
+  const old = { ...BODY, evaluators: [{ name: 'required_terms', params: { terms: [' 30 days '] } }] }
+  api.set('GET /configs/c1', versioned('c1', 'support-assistant', 1, old))
+  api.set('POST /configs', versioned('c2', 'support-assistant', 2, old))
+  const { user } = open(`${NEW}?from=c1`)
+  expect(await screen.findByText('Nothing yet.')).toBeVisible()
+  await user.type(screen.getByLabelText('Prompt version'), '2')
+  await user.click(save())
+  await waitFor(() => expect(api.count('POST /configs')).toBe(1))
+  expect(api.last('POST /configs')?.body).toMatchObject({ evaluators: old.evaluators })
+})
+
+test('a whole number too long for the browser is refused, not changed in silence', async () => {
+  const api = setup()
+  const { user } = open(NEW)
+  await user.type(await screen.findByLabelText('Name'), 'mine')
+  await user.type(screen.getByLabelText('Model'), 'm')
+  await user.click(screen.getByRole('checkbox', { name: /^Correctness/ }))
+  const retrieval = screen.getByLabelText('Retrieval settings')
+  await user.type(retrieval, '{{"index": [[{{"id": 12345678901234567890}]}')
+  await user.click(save())
+  expect(retrieval).toHaveAccessibleDescription(/too long for a browser to keep exactly. Write it in quotes, or use the command line/)
+  expect(api.count('POST /configs')).toBe(0)
+})

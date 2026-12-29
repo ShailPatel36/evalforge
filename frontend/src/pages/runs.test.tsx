@@ -9,7 +9,16 @@ test('no runs yet: explains how to start one', async () => {
   setup(page())
   open('/p/p1/runs')
   expect(await screen.findByRole('heading', { name: 'No runs yet' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Start a run' })).toHaveAttribute('href', '/p/p1/runs/new')
   expect(screen.getByText(/evalforge run/)).toBeVisible()
+})
+
+test('no runs yet: a read-only key is not told to start one', async () => {
+  fakeApi({ 'GET /session': { ...KEY_SESSION, scopes: ['read'] }, 'GET /runs': page() })
+  open('/p/p1/runs')
+  expect(await screen.findByRole('heading', { name: 'No runs yet' })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Start a run' })).toBeNull()
+  expect(screen.queryByText(/evalforge run/)).toBeNull()
 })
 
 test('a row shows the weakest results first, with denominators, the gate and Simulated', async () => {

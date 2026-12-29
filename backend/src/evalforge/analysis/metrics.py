@@ -89,13 +89,19 @@ class RunSummary(BaseModel):
     evaluators: dict[str, EvaluatorMetric]
     p50_ms: float | None
     p95_ms: float | None
-    input_tokens: int
-    output_tokens: int
-    app_cost_usd: Decimal | None  # None: at least one answered case has no known cost
+    # None for tokens and costs: at least one answered case has no known value, or nothing was answered
+    input_tokens: int | None
+    output_tokens: int | None
+    app_cost_usd: Decimal | None
     avg_app_cost_usd: Decimal | None
-    judge_cost_usd: Decimal
+    judge_cost_usd: Decimal | None  # None: at least one judgment has no known cost. 0: no judge was asked
     by_tag: dict[str, TagSlice]
     simulated: bool
+
+
+def _total[N: (int, Decimal)](values: Sequence[N | None], zero: N) -> N | None:
+    known = [v for v in values if v is not None]
+    return sum(known, zero) if len(known) == len(values) else None
 
 
 def percentile(values: Sequence[float], q: float) -> float | None:
@@ -127,10 +133,14 @@ def summarize(view: RunView, tag: str | None = None) -> RunSummary:
     names = sorted(view.evaluator_versions)
     answered = [c for c in cases if c.status == "succeeded"]
     statuses = Counter(c.status for c in cases)
-    costs = [c.app_cost_usd for c in answered if c.app_cost_usd is not None]
-    total = sum(costs, Decimal(0)) if answered and len(costs) == len(answered) else None
+    total = _total([c.app_cost_usd for c in answered], Decimal(0)) if answered else None
     latencies = [c.latency_ms for c in answered if c.latency_ms is not None]
-    results = [r for c in cases for r in c.results.values()]
+    judged = [
+        r.judge_cost_usd
+        for c in cases
+        for name, r in c.results.items()
+        if name.startswith("judge_") and r.status != "not_applicable"
+    ]
     tags = sorted({t for c in cases for t in c.tags})
     slices = {t: [c for c in cases if t in c.tags] for t in tags}
     return RunSummary(
@@ -143,11 +153,11 @@ def summarize(view: RunView, tag: str | None = None) -> RunSummary:
         evaluators=_metrics(cases, names),
         p50_ms=percentile(latencies, 50),
         p95_ms=percentile(latencies, 95),
-        input_tokens=sum(c.input_tokens or 0 for c in answered),
-        output_tokens=sum(c.output_tokens or 0 for c in answered),
+        input_tokens=_total([c.input_tokens for c in answered], 0) if answered else None,
+        output_tokens=_total([c.output_tokens for c in answered], 0) if answered else None,
         app_cost_usd=total,
         avg_app_cost_usd=total / len(answered) if total is not None else None,
-        judge_cost_usd=sum((r.judge_cost_usd for r in results if r.judge_cost_usd), Decimal(0)),
+        judge_cost_usd=_total(judged, Decimal(0)),
         by_tag={t: TagSlice(cases_total=len(s), evaluators=_metrics(s, names)) for t, s in slices.items()},
         simulated=is_simulated(view),
     )

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import type { Schema } from '../api/client'
 import { KEY_SESSION, cases, comparison, metricDelta, page, regression, run, runItem } from '../test/data'
-import { fakeApi, open } from '../test/render'
+import { fakeApi, open, problem } from '../test/render'
 
 const named = (id: string, name: string, more: object = {}) => {
   const base = run()
@@ -136,4 +136,18 @@ test('a run still going is waited for, and one that stopped early is pointed out
   setup(comparison(), { 'GET /runs/r0': named('r0', 'good', { status: 'failed', stop_reason: 'quota_exhausted' }) })
   open(URL)
   expect(await screen.findByText(/good v2 did not complete/)).toBeVisible()
+})
+
+test('different dataset versions: only finished runs are offered, and a failed list is not called empty', async () => {
+  const list = page(items[0]!, runItem('r2', { status: 'running', config: { name: 'unfinished', version: 1 } }), items[1]!)
+  const api = setup(comparison(), { 'GET /runs': list })
+  const { unmount } = open('/p/p1/compare?baseline=r0&candidate=r9')
+  expect(await screen.findByRole('link', { name: /^weak v2/ })).toBeVisible()
+  expect(screen.queryByRole('link', { name: /^unfinished/ })).toBeNull()
+  unmount()
+  api.set('GET /runs', problem(500, 'Database is busy'))
+  open('/p/p1/compare?baseline=r0&candidate=r9')
+  await screen.findByText(/cannot be compared/)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Database is busy')
+  expect(screen.queryByText(/No other run has used/)).toBeNull()
 })

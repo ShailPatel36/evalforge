@@ -61,3 +61,25 @@ def test_one_simulated_case_marks_the_run():
     c.simulated = True
     assert summarize(view([c, case("b")])).simulated
     assert not summarize(view([case("b")])).simulated
+
+
+def test_tokens_are_unknown_if_any_answered_case_did_not_report_them():
+    silent = case("b")
+    silent.output_tokens = None
+    s = summarize(view([case("a"), silent, case("c", status="app_failed")]))
+    assert (s.input_tokens, s.output_tokens) == (20, None)
+    nothing = summarize(view([case("a", status="skipped")]))
+    assert (nothing.input_tokens, nothing.output_tokens) == (None, None)
+
+
+def test_judge_cost_is_unknown_if_any_judgment_has_no_known_cost():
+    def cost(*results, name=EVALUATOR):
+        cases = [case(f"c{i}", status, name=name) for i, (status, _) in enumerate(results)]
+        for c, (_, usd) in zip(cases, results, strict=True):
+            c.results[name].judge_cost_usd = usd
+        return summarize(view(cases, names=(name,))).judge_cost_usd
+
+    assert cost(("pass", Decimal("0.1")), ("error", Decimal("0.2"))) == Decimal("0.3")
+    assert cost(("pass", Decimal("0.1")), ("fail", None)) is None
+    assert cost(("pass", Decimal("0.1")), ("not_applicable", None)) == Decimal("0.1")
+    assert cost(("pass", None), name="regex") == 0  # no judge ran, so nothing was spent

@@ -61,8 +61,14 @@ export function RunsPage() {
         <EmptyState title="No runs match this filter"><p>Choose another status to see this project's other runs.</p></EmptyState>
       ) : (
         <EmptyState title="No runs yet">
-          <p>A run asks your app every question in a dataset and scores the answers. Start one from the command line:</p>
-          <pre>evalforge run --config my-app.json --dataset-version ID</pre>
+          <p>A run asks your app every question in a dataset and scores the answers.</p>
+          {canWrite && (
+            <>
+              <Link className="button primary" to={`/p/${project.id}/runs/new`}>Start a run</Link>
+              <p>Or start one from the command line:</p>
+              <pre>evalforge run --config my-app.json --dataset-version ID</pre>
+            </>
+          )}
         </EmptyState>
       ))}
       {runs.items && runs.items.length > 0 && (

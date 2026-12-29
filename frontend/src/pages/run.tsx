@@ -6,7 +6,7 @@ import { useApi, useProject } from '../api/queries'
 import { CASE_FILTERS, finished, isActive, provenance, readFilters, useRun, useRunCases, type CaseFilters, type Run } from '../api/runs'
 import { RunStatus, SimulatedLabel, StatusLabel, statusText, type Status } from '../components/labels'
 import { Dialog, EmptyState, ErrorNotice, Facts, Field, Loading, Missing, PageHeading, ShowMore, TableBox, isMissing } from '../components/ui'
-import { count, ms, percent, rate, usd, when } from '../lib/format'
+import { count, ms, percent, rate, tokens, usd, when } from '../lib/format'
 import { ExportMenu } from './export-menu'
 import { GatePanel, useDecisions } from './gate-panel'
 import { errorKind, evaluatorName, stopReason } from '../lib/names'
@@ -76,7 +76,7 @@ function Totals({ summary }: { summary: Run['summary'] }) {
       ['Skipped', count(summary.skipped)],
       ['Latency p50', ms(summary.p50_ms)],
       ['Latency p95', ms(summary.p95_ms)],
-      ['Tokens in / out', `${count(summary.input_tokens)} / ${count(summary.output_tokens)}`],
+      ['Tokens in / out', tokens(summary)],
       ['Estimated app cost', usd(summary.app_cost_usd)],
       ['Estimated judge cost', usd(summary.judge_cost_usd)],
     ]} />

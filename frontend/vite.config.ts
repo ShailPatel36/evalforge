@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [react()],
   build: { assetsInlineLimit: 0 }, // the page's security policy allows files from this origin only
   server: {
+    host: '127.0.0.1', // the address in the README; 'localhost' may mean only [::1]
     port: 5180,
     strictPort: true,
     // In development the page and the API still share one origin, so the session cookie works as in production.

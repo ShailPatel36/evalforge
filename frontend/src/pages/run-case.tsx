@@ -7,7 +7,7 @@ import { SimulatedLabel, StatusLabel, type Status } from '../components/labels'
 import { PlainText, PlainValue } from '../components/PlainText'
 import { SpanTimeline } from '../components/SpanTimeline'
 import { ErrorNotice, Facts, Loading, Missing, PageHeading, Part, TableBox, isMissing } from '../components/ui'
-import { count, ms, score, usd } from '../lib/format'
+import { count, ms, score, tokens, usd } from '../lib/format'
 import { errorKind, evaluatorName } from '../lib/names'
 
 type Detail = Schema<'RunCaseDetail'>
@@ -209,7 +209,7 @@ function CaseBody({ detail, run }: { detail: Detail; run: Run | undefined }) {
       <Part title="Timeline">
         <Facts facts={[
           ['Latency', ms(detail.latency_ms)],
-          ['Tokens in / out', `${count(detail.input_tokens)} / ${count(detail.output_tokens)}`],
+          ['Tokens in / out', tokens(detail)],
           ['Estimated app cost', usd(detail.app_cost_usd)],
         ]} />
         <Timeline traceId={detail.trace_id} />

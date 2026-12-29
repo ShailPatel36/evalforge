@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy import event, func, update
 
 from evalforge.adapters.base import AdapterError
+from evalforge.api.routes import runs
 from evalforge.db import get_engine
 from evalforge.models import Run
 from tests.integration.test_api import app, client, execute, ok, setup_run, start  # noqa: F401
@@ -136,3 +137,21 @@ def test_a_running_run_says_when_it_has_been_asked_to_stop(client, body, db):  #
     assert ok(client.post(f"/runs/{run_id}/cancel"))["cancel_requested"] is True
     run = ok(client.get(f"/runs/{run_id}"))
     assert (run["status"], run["cancel_requested"]) == ("running", True)
+
+
+def test_a_final_status_never_comes_with_older_totals(client, body, monkeypatch):  # noqa: F811
+    """The page stops asking once a run has ended, so that reply must hold the final numbers."""
+    run_id = ok(start(client, body), 202)["id"]
+    real = runs.load_run_view
+
+    def run_ends_just_after(*args, **kwargs):
+        view = real(*args, **kwargs)
+        execute(run_id, Mixed())
+        return view
+
+    monkeypatch.setattr(runs, "load_run_view", run_ends_just_after)
+    first = ok(client.get(f"/runs/{run_id}"))
+    assert first["summary"]["succeeded"] == 0
+    assert first["status"] == "queued"
+    monkeypatch.undo()
+    assert ok(client.get(f"/runs/{run_id}"))["summary"]["succeeded"] == 5

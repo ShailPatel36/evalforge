@@ -123,7 +123,8 @@ const datasetName = (run: Run) => `${provenance(run).dataset.name} v${provenance
 
 function Mismatch({ baseline, candidate }: { baseline: Run; candidate: Run }) {
   const { project } = useProject()
-  const others = (useRunList(baseline.dataset_version_id).data?.items ?? []).filter((r) => r.id !== baseline.id).slice(0, 5)
+  const list = useRunList(baseline.dataset_version_id)
+  const others = (list.data?.items ?? []).filter((r) => r.id !== baseline.id && r.status !== 'queued' && r.status !== 'running').slice(0, 5)
   return (
     <div className="notice">
       <p>{`The baseline used ${datasetName(baseline)} and the candidate used ${datasetName(candidate)}. Runs of different dataset versions cannot be compared, because their cases do not match.`}</p>
@@ -134,7 +135,8 @@ function Mismatch({ baseline, candidate }: { baseline: Run; candidate: Run }) {
             {others.map((r) => <li key={r.id}><Link to={`/p/${project.id}/compare?baseline=${baseline.id}&candidate=${r.id}`}>{itemName(r)}</Link></li>)}
           </ul>
         </>
-      ) : <p>{`No other run has used ${datasetName(baseline)} yet.`}</p>}
+      ) : list.error ? <ErrorNotice error={list.error} onRetry={() => list.refetch()} /> : list.isPending ? <Loading what="runs that can be compared" />
+        : <p>{`No other finished run has used ${datasetName(baseline)} yet.`}</p>}
     </div>
   )
 }

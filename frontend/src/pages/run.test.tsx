@@ -199,3 +199,10 @@ test('a run limited to some cases says how many the dataset has', async () => {
   open('/p/p1/runs/r1')
   expect(await screen.findByText(/ran 10 of the dataset's 100 cases/)).toBeVisible()
 })
+
+test('an app that reports no tokens is not shown as using none', async () => {
+  setup(run({}, { input_tokens: null, output_tokens: null, judge_cost_usd: null }))
+  open('/p/p1/runs/r1')
+  await waitFor(() => expect(screen.getByText('Tokens in / out').nextSibling).toHaveTextContent(/^Not available$/))
+  expect(screen.getByText('Estimated judge cost').nextSibling).toHaveTextContent(/^Not available$/)
+})

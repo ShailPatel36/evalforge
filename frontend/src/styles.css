@@ -110,7 +110,8 @@ dialog::backdrop { background: rgb(20 32 42 / 0.5); }
 .status-bad { color: var(--bad); }
 .status-warn { color: var(--warn); }
 .status-quiet { color: var(--quiet); font-weight: 400; }
-.tag { border: 1px solid var(--edge); border-radius: var(--radius); padding: 0 0.4rem; font-size: 0.875rem; font-weight: 400; white-space: nowrap; }
+.tag { border: 1px solid var(--edge); border-radius: var(--radius); padding: 0 0.4rem; font-size: 0.875rem; font-weight: 400; overflow-wrap: anywhere; min-width: 0; }
+table .tag { white-space: nowrap; }
 /* The hatch means one thing everywhere: this did not come from a real model. */
 .simulated { display: inline-block; padding: 0 0.5rem; font-size: 0.875rem; font-weight: 600; line-height: 1.6; white-space: nowrap; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--hatch) 0 5px, transparent 5px 10px), var(--surface); outline: 1px dashed var(--edge); outline-offset: -1px; }
 

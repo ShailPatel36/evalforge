@@ -53,7 +53,7 @@ test('release story: the weak version is understood and blocked, the fixed one p
 
 const CASES = [
   { case_id: 'E1', input: 'How many working days does standard delivery take?', expected_output: 'Standard delivery takes 3 to 5 working days.', metadata: { required_terms: ['3 to 5'] } },
-  { case_id: 'E2', input: 'What is the cutoff to order for next day express?', expected_output: 'Order before 2 pm.', metadata: { required_terms: ['2 pm'] } },
+  { case_id: 'E2', input: 'What is the cutoff to order for next day express?', expected_output: 'Order before 2 pm.', metadata: { required_terms: ['2 pm'] }, tags: ['long-tag'.repeat(15)] },
 ]
 const file = (text: string) => ({ name: 'cases.jsonl', mimeType: 'application/jsonl', buffer: Buffer.from(text) })
 const lines = CASES.map((c) => JSON.stringify(c)).join('\n')
@@ -107,11 +107,18 @@ test('import, publish, configure, run and gate from an empty project', async ({ 
   await expect(page.getByText('Completed', { exact: true })).toBeVisible({ timeout: 40_000 }) // no reload: the page follows the run
   await expect(page.getByRole('row', { name: /^Required terms/ })).toContainText('2 of 2')
 
+  const runPage = page.url()
   await page.getByRole('button', { name: 'Check the gate' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Policy').selectOption({ label: 'strict v1' })
   await dialog.getByRole('button', { name: 'Check the gate' }).click()
   await expect(page.getByText(/^Gate (passed|blocked)$/)).toBeVisible()
+
+  await page.goto(runPage)
+  await page.getByRole('link', { name: 'E2', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Case E2' })).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'a long tag wraps on a phone').toBeLessThanOrEqual(375)
 })
 
 test('signing out ends the session', async ({ page, request }) => {

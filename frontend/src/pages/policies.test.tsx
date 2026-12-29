@@ -100,3 +100,13 @@ test('numbers that make no sense are refused beside the field, and the API messa
   expect(await screen.findByText('Too odd')).toBeVisible()
   expect(screen.getByLabelText('Name')).toHaveValue('x')
 })
+
+test('rules show each limit exactly as it was saved', async () => {
+  setup(page(versioned('pol1', 'support-release', 1, { ...POLICY_BODY, min_coverage: 0.9755, max_avg_cost_usd: '0.1234', max_p95_ratio: 1.125 })))
+  const { user } = open('/p/p1/policies')
+  const row = (await screen.findByRole('rowheader', { name: /support-release v1/ })).closest('tr')!
+  await user.click(within(row).getByText('Rules'))
+  expect(row).toHaveTextContent('At least 97.55% of cases')
+  expect(row).toHaveTextContent('at most $0.1234 per case')
+  expect(row).toHaveTextContent('at most 1.125 times the baseline')
+})

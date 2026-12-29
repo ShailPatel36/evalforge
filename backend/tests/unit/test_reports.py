@@ -78,3 +78,10 @@ def test_markdown_from_an_app_cannot_add_links_or_images():
     v = view([bad])
     md = render_report(v, summarize(v), compare(view(["a"]), v), None, "markdown")
     assert r"!\[x\](http" in md and r"\\\[y\](http" in md
+
+
+def test_unknown_tokens_are_not_printed_as_none():
+    silent = case("a")
+    silent.input_tokens = silent.output_tokens = None
+    md = render("markdown", view([silent]))
+    assert "unavailable / unavailable" in md and "None / None" not in md

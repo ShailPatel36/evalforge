@@ -63,8 +63,14 @@ function Form({ from, next, evaluators }: { from?: Schema<'VersionedOut'>; next?
   // Evaluators the old version had keep their place, so taking one out and back in is no change.
   const place = (name: string) => { const i = old?.evaluators.findIndex((e) => e.name === name) ?? -1; return i < 0 ? Infinity : i }
   const ordered = [...chosen].sort((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)))
+  /** A setting nobody touched is sent as it was, not as this form would write it. */
+  const readField = (name: string, field: SettingField): ReturnType<typeof readSetting> => {
+    const text = settings[name]?.[field.key] ?? ''
+    const before = old?.evaluators.find((e) => e.name === name)?.params?.[field.key]
+    return field.kind === 'lines' && before !== undefined && text === settingText(field, before) ? { value: before } : readSetting(field, text)
+  }
   const read = ordered.map((name) => ({
-    name, fields: settingFields(known.get(name)!).map((field) => ({ field, ...readSetting(field, settings[name]?.[field.key] ?? '') })),
+    name, fields: settingFields(known.get(name)!).map((field) => ({ field, ...readField(name, field) })),
   }))
   const [retrieval, tools] = [parseJson(get('retrieval'), 'object'), parseJson(get('tools'), 'list')]
   const seed = get('seed').trim()
