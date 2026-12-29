@@ -53,6 +53,9 @@ cases, configurations, starting runs, keys and archiving. What it can do is list
 
 Every browser test also fails if a page breaks or asks another host for anything.
 
+The same 51 tests passed on GitHub Actions on 2026-12-28, in the first run after the push, with 447 backend and 137
+dashboard tests.
+
 ### API response times
 
 60 requests each, one at a time, on a development laptop with 100-case runs. The PRD's target is p95 under 500 ms.
@@ -83,7 +86,6 @@ findings and eight minor ones. Fixed, each with a test that failed first:
 
 ### Not tested yet
 
-- The new GitHub Actions steps for the browser tests. They have not run on GitHub yet.
 - Real Gemini calls. The code is tested against a stand-in; the free-tier sample belongs to Phase 3.
 - Large datasets, many simultaneous users, and response times under load.
 - A screen reader used by a person, and browsers other than Chromium.
@@ -102,5 +104,8 @@ findings and eight minor ones. Fixed, each with a test that failed first:
 
 ## Next
 
-- Phase 3: RAG diagnosis, agent checks, calibration with human ratings, real Gemini sample
-- Phase 4: public view-only demo, screenshots, diagram, demo script
+Planned, not started:
+
+- [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): causes of failures, agent checks, human review and
+  calibration, failures as test cases, real Gemini sample
+- [Phase 4](superpowers/plans/2026-12-28-phase-4-showcase.md): public view-only demo, pictures, diagram, demo script
