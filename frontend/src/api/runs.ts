@@ -23,7 +23,7 @@ export const useRunCase = (id: string) =>
     refresh: (query) => (['pending', 'running'].includes(query.state.data?.status ?? '') ? REFRESH_MS : false),
   })
 
-export const CASE_FILTERS = ['tag', 'status', 'evaluator', 'result'] as const
+export const CASE_FILTERS = ['tag', 'status', 'cause', 'evaluator', 'result'] as const
 export type CaseFilters = Partial<Record<(typeof CASE_FILTERS)[number], string>>
 export const readFilters = (search: URLSearchParams): CaseFilters =>
   Object.fromEntries(CASE_FILTERS.map((name) => [name, search.get(name) || undefined]))

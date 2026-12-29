@@ -32,6 +32,7 @@ def main() -> int:
             "run": f"/runs/{run['id']}",
             "run cases": f"/runs/{run['id']}/cases?limit=100",
             "run cases, filtered": f"/runs/{run['id']}/cases?evaluator={first}&result=fail",
+            "run cases, by cause": f"/runs/{run['id']}/cases?cause=retrieval_miss",
             "gate results": f"/runs/{run['id']}/gate-results",
             "one case": f"/run-cases/{case['run_case_id']}",
             "comparison": f"/comparisons?baseline={same[-1]}&candidate={same[0]}",

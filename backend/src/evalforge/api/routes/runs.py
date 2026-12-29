@@ -5,8 +5,10 @@ import structlog
 from fastapi import APIRouter, Header, Response
 from redis import RedisError
 from sqlalchemy import any_, func, literal, select
+from sqlalchemy.orm import Session
 
 from evalforge.analysis.compare import Comparison, compare
+from evalforge.analysis.diagnosis import CauseKind, causes_of, diagnose
 from evalforge.analysis.listing import RunListItem, list_items
 from evalforge.analysis.metrics import load_run_view, summarize
 from evalforge.api.deps import Db, Queue, Reader, Writer
@@ -106,6 +108,19 @@ def cancel(run_id: uuid.UUID, db: Db, project_id: Writer) -> RunOut:
     return RunOut.model_validate(request_cancel(db, run_id))
 
 
+def _cases_with(db: Session, run_id: uuid.UUID, cause: CauseKind) -> list[uuid.UUID]:
+    """The rule for causes lives in one place, in Python, so the filter reads the run's results."""
+    rows = db.execute(select(RunCase.id, RunCase.status).where(RunCase.run_id == run_id)).all()
+    results: dict[uuid.UUID, dict[str, str]] = {}
+    for r in db.execute(
+        select(EvaluationResult.run_case_id, EvaluationResult.name, EvaluationResult.status).where(
+            EvaluationResult.run_id == run_id
+        )
+    ):
+        results.setdefault(r.run_case_id, {})[r.name] = r.status
+    return [i for i, status in rows if cause in {k for k, _ in causes_of(status, results.get(i, {}))}]
+
+
 @router.get("/runs/{run_id}/cases")
 def cases(
     run_id: uuid.UUID,
@@ -115,6 +130,7 @@ def cases(
     tag: str | None = None,
     evaluator: str | None = None,
     result: Literal["pass", "fail", "error", "not_applicable", "missing"] | None = None,
+    cause: CauseKind | None = None,
     limit: Limit = 50,
     cursor: Cursor = None,
 ) -> RunCasePage:
@@ -138,6 +154,8 @@ def cases(
             query = query.where(~found.exists())
         else:
             query = query.where(found.where(EvaluationResult.status == result).exists())
+    if cause:
+        query = query.where(RunCase.id.in_(_cases_with(db, run_id, cause)))
     matched = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows, after = paginate(db, query, [(RunCase.case_id, str)], limit, cursor)
     ids = [r.id for r in rows]
@@ -164,6 +182,7 @@ def cases(
                 trace_id=r.trace_pk,
                 simulated=r.simulated,
                 results=results.get(r.id, {}),
+                causes=[kind for kind, _ in causes_of(r.status, results.get(r.id, {}))],
             )
             for r in rows
         ],
@@ -181,7 +200,7 @@ def case_detail(run_case_id: uuid.UUID, db: Db, project_id: Reader) -> RunCaseDe
         .join(EvaluatorVersion, EvaluatorVersion.id == EvaluationResult.evaluator_version_id)
         .where(EvaluationResult.run_case_id == run_case_id)
         .order_by(EvaluationResult.name)
-    )
+    ).all()
     return RunCaseDetail(
         run_case_id=row.id,
         run_id=row.run_id,
@@ -211,6 +230,7 @@ def case_detail(run_case_id: uuid.UUID, db: Db, project_id: Reader) -> RunCaseDe
             )
             for r, version in results
         ],
+        causes=diagnose(row.status, {r.name: r for r, _ in results}, row.error_message),
     )
 
 

@@ -1,3 +1,5 @@
+import type { Schema } from '../api/client'
+
 const NAMES: Record<string, string> = {
   judge_correctness: 'Correctness',
   judge_groundedness: 'Groundedness',
@@ -22,6 +24,17 @@ const STOP_REASONS: Record<string, string> = {
   internal_error: 'EvalForge had a problem while running it.',
 }
 export const stopReason = (reason: string) => STOP_REASONS[reason] ?? `Reason: ${reason.replaceAll('_', ' ')}.`
+
+export type CauseKind = Schema<'Cause'>['kind']
+export const CAUSES: Record<CauseKind, string> = {
+  app_failed: 'App failed',
+  retrieval_miss: 'Right document not found',
+  unsupported_claim: 'Claim without support',
+  wrong_tool_use: 'Wrong tool use',
+  wrong_answer: 'Wrong result, with no earlier cause',
+  not_known: 'Cause not known',
+  other_check: 'Another check failed',
+}
 
 /** "app_failed in candidate" reads as "App failed in the candidate". */
 export function excludedReason(reason: string) {

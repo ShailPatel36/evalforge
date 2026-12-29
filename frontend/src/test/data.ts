@@ -68,6 +68,8 @@ export function run(changes: Partial<Run> = {}, summary: Partial<Run['summary']>
       avg_app_cost_usd: '0.000126041',
       judge_cost_usd: '0.0374051',
       by_tag: { critical: { cases_total: 9, evaluators: { judge_correctness: metric(0, 9), tool_arguments: metric(0, 0, { not_applicable: 9 }) } } },
+      failed_cases: 0,
+      causes: {},
       simulated: true,
       ...summary,
     },
@@ -84,6 +86,7 @@ export const runCase = (id: string, results: Record<string, string>, more: Parti
   trace_id: 't1',
   simulated: true,
   results,
+  causes: [],
   ...more,
 } satisfies Schema<'RunCaseRow'>)
 
@@ -129,6 +132,7 @@ export const caseDetail = (more: Partial<Schema<'RunCaseDetail'>> = {}, given: P
   trace_id: 't1',
   simulated: true,
   results: [result('judge_correctness', 'fail')],
+  causes: [],
   ...more,
 })
 

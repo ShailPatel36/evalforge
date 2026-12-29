@@ -88,6 +88,29 @@ test('the mean score is shown for scored cases, and is missing when nothing was 
   expect(row('^Context relevance').children[at]).toHaveTextContent('Not available')
 })
 
+test('says why cases failed, and each cause leads to its cases', async () => {
+  const api = setup(run({}, { failed_cases: 61, causes: { retrieval_miss: 46, unsupported_claim: 35 } }), cases([FAILED], 46))
+  const { user, at } = open('/p/p1/runs/r1')
+  const why = within(await screen.findByRole('region', { name: 'Why cases failed' }))
+  expect(why.getByText(/61 cases failed. One case can have several causes/)).toBeVisible()
+  expect(why.getByRole('row', { name: /^Right document not found/ })).toHaveTextContent('46 of 61')
+  await user.click(why.getByRole('link', { name: 'Right document not found' }))
+  expect(at()).toBe('/p/p1/runs/r1?cause=retrieval_miss')
+  await waitFor(() => expect(api.last('GET /runs/r1/cases')?.query.get('cause')).toBe('retrieval_miss'))
+  expect(screen.getByLabelText('Cause')).toHaveValue('retrieval_miss')
+})
+
+test('a cause that is not known says why, and no failures means no section', async () => {
+  setup(run({}, { failed_cases: 2, causes: { not_known: 2 } }))
+  const { unmount } = open('/p/p1/runs/r1')
+  expect(await screen.findByText(/No check of the search gave a result/)).toBeVisible()
+  unmount()
+  setup()
+  open('/p/p1/runs/r1')
+  await screen.findByRole('heading', { name: 'support-assistant v2' })
+  expect(screen.queryByRole('heading', { name: 'Why cases failed' })).toBeNull()
+})
+
 test('a filter with no match keeps the totals', async () => {
   const api = setup(run(), cases([], 0))
   const { user, at } = open('/p/p1/runs/r1?tag=critical')

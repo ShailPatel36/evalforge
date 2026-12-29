@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from evalforge.analysis.diagnosis import CAUSE_KINDS, CauseKind, causes_of
 from evalforge.models import (
     Case,
     Dataset,
@@ -98,6 +99,8 @@ class RunSummary(BaseModel):
     avg_app_cost_usd: Decimal | None
     judge_cost_usd: Decimal | None  # None: at least one judgment has no known cost. 0: no judge was asked
     by_tag: dict[str, TagSlice]
+    failed_cases: int  # the app failed, or at least one check did
+    causes: dict[CauseKind, int]  # cases per cause. One case can have several, so these can add up to more
     simulated: bool
 
 
@@ -129,6 +132,10 @@ def _metric(cases: Sequence[CaseView], name: str) -> EvaluatorMetric:
     )
 
 
+def case_causes(case: CaseView) -> list[tuple[CauseKind, str | None]]:
+    return causes_of(case.status, {name: r.status for name, r in case.results.items()})
+
+
 def _metrics(cases: Sequence[CaseView], names: Sequence[str]) -> dict[str, EvaluatorMetric]:
     return {n: _metric(cases, n) for n in names}
 
@@ -147,6 +154,8 @@ def summarize(view: RunView, tag: str | None = None) -> RunSummary:
         if name.startswith("judge_") and r.status != "not_applicable"
     ]
     tags = sorted({t for c in cases for t in c.tags})
+    causes = [{kind for kind, _ in case_causes(c)} for c in cases]
+    counts = Counter(kind for found in causes for kind in found)
     slices = {t: [c for c in cases if t in c.tags] for t in tags}
     return RunSummary(
         run_status=view.status,
@@ -164,6 +173,8 @@ def summarize(view: RunView, tag: str | None = None) -> RunSummary:
         avg_app_cost_usd=total / len(answered) if total is not None else None,
         judge_cost_usd=_total(judged, Decimal(0)),
         by_tag={t: TagSlice(cases_total=len(s), evaluators=_metrics(s, names)) for t, s in slices.items()},
+        failed_cases=sum(bool(found) for found in causes),
+        causes={kind: counts[kind] for kind in CAUSE_KINDS if counts[kind]},
         simulated=is_simulated(view),
     )
 

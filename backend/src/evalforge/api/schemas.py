@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from evalforge.analysis.diagnosis import Cause, CauseKind
 from evalforge.analysis.metrics import RunSummary
 from evalforge.datasets.importer import CaseIn
 from evalforge.gates.policy import Check
@@ -154,6 +155,7 @@ class RunCaseRow(BaseModel):
     trace_id: uuid.UUID | None
     simulated: bool
     results: dict[str, str]
+    causes: list[CauseKind]
 
 
 class RunCasePage(BaseModel):
@@ -191,6 +193,7 @@ class RunCaseDetail(BaseModel):
     trace_id: uuid.UUID | None
     simulated: bool
     results: list[ResultOut]
+    causes: list[Cause]
 
 
 class GateIn(In):

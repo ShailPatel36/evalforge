@@ -8,7 +8,7 @@ import { PlainText, PlainValue } from '../components/PlainText'
 import { SpanTimeline } from '../components/SpanTimeline'
 import { ErrorNotice, Facts, Loading, Missing, PageHeading, Part, TableBox, isMissing } from '../components/ui'
 import { count, ms, score, tokens, usd } from '../lib/format'
-import { errorKind, evaluatorName } from '../lib/names'
+import { CAUSES, errorKind, evaluatorName } from '../lib/names'
 
 type Detail = Schema<'RunCaseDetail'>
 type Result = Schema<'ResultOut'>
@@ -101,7 +101,7 @@ function Scores({ detail, evaluators, found }: { detail: Detail; evaluators: str
           {names.map((name) => {
             const r = scored.get(name)
             return (
-              <tr key={name} role="row">
+              <tr key={name} role="row" id={`score-${name}`} tabIndex={-1}>
                 <th scope="row" role="rowheader">{evaluatorName(name)}</th>
                 <td role="cell"><StatusLabel status={(r?.status ?? 'missing') as Status} />{r?.simulated && <div><SimulatedLabel /></div>}</td>
                 <td role="cell" className="number"><span className="phone">Score: </span>{r?.status === 'not_applicable' ? 'Not applicable' : score(r?.score)}</td>
@@ -164,6 +164,29 @@ function Timeline({ traceId }: { traceId: string | null }) {
   return <><SpanTimeline spans={trace.data.spans} /><p><Link to={`/p/${project.id}/traces/${traceId}`}>Open the full trace</Link></p></>
 }
 
+function Causes({ causes }: { causes: Detail['causes'] }) {
+  if (!causes.length) return null
+  const place = ({ kind, evaluator }: Detail['causes'][number]) =>
+    kind === 'retrieval_miss' ? ['documents', 'See the documents'] : kind === 'wrong_tool_use' ? ['tool-calls', 'See the tool calls']
+      : evaluator ? [`score-${evaluator}`, 'See the score'] : null
+  return (
+    <Part title="Why it failed">
+      <ul className="items">
+        {causes.map((c) => {
+          const to = place(c)
+          return (
+            <li key={c.kind}>
+              <h3>{CAUSES[c.kind]}</h3>
+              <PlainText text={c.reason} />
+              {to && <a href={`#${to[0]}`}>{to[1]}</a>}
+            </li>
+          )
+        })}
+      </ul>
+    </Part>
+  )
+}
+
 function Pair({ children }: { children: ReactNode }) {
   return <div className="pair">{children}</div>
 }
@@ -183,6 +206,7 @@ function CaseBody({ detail, run }: { detail: Detail; run: Run | undefined }) {
         </Part>
         <Part title="The app's answer"><Answer detail={detail} /></Part>
       </Pair>
+      <Causes causes={detail.causes} />
       <Part title="Scores">
         {unfinished || detail.status === 'skipped' ? <p>This case has not been scored.</p> : (
           <Scores detail={detail} evaluators={Object.keys(run?.summary.evaluators ?? {})} found={found} />
@@ -192,7 +216,7 @@ function CaseBody({ detail, run }: { detail: Detail; run: Run | undefined }) {
         <Part title="Documents that hold the answer">
           {given.reference_context?.length ? <Documents docs={given.reference_context} /> : <p>This case names no documents.</p>}
         </Part>
-        <Part title="Documents the app found">
+        <Part title="Documents the app found" anchor="documents">
           {found.length ? <Documents docs={found} linked /> : <p>{detail.status === 'succeeded' ? 'The app found no documents.' : 'None were reported.'}</p>}
         </Part>
       </Pair>
@@ -202,7 +226,7 @@ function CaseBody({ detail, run }: { detail: Detail; run: Run | undefined }) {
             <p>{given.expected_tool_calls ? 'This case expects no tool calls.' : 'This case does not say which tools to call.'}</p>
           )}
         </Part>
-        <Part title="Tool calls the app made">
+        <Part title="Tool calls the app made" anchor="tool-calls">
           {calls.length ? <Calls calls={calls} made /> : <p>{detail.status === 'succeeded' ? 'The app called no tools.' : 'None were reported.'}</p>}
         </Part>
       </Pair>

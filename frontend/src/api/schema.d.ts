@@ -671,6 +671,18 @@ export interface components {
              */
             total: number;
         };
+        /** Cause */
+        Cause: {
+            /** Evaluator */
+            evaluator: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "app_failed" | "retrieval_miss" | "unsupported_claim" | "wrong_tool_use" | "wrong_answer" | "not_known" | "other_check";
+            /** Reason */
+            reason: string;
+        };
         /** Check */
         Check: {
             /** Actual */
@@ -1194,6 +1206,8 @@ export interface components {
             /** App Cost Usd */
             app_cost_usd: string | null;
             case: components["schemas"]["CaseIn"];
+            /** Causes */
+            causes: components["schemas"]["Cause"][];
             /** Error Kind */
             error_kind: string | null;
             /** Error Message */
@@ -1247,6 +1261,8 @@ export interface components {
         RunCaseRow: {
             /** Case Id */
             case_id: string;
+            /** Causes */
+            causes: ("app_failed" | "retrieval_miss" | "unsupported_claim" | "wrong_tool_use" | "wrong_answer" | "not_known" | "other_check")[];
             /** Error Kind */
             error_kind: string | null;
             /** Latency Ms */
@@ -1462,12 +1478,18 @@ export interface components {
             };
             /** Cases Total */
             cases_total: number;
+            /** Causes */
+            causes: {
+                [key: string]: number;
+            };
             /** Dataset Cases */
             dataset_cases: number;
             /** Evaluators */
             evaluators: {
                 [key: string]: components["schemas"]["EvaluatorMetric"];
             };
+            /** Failed Cases */
+            failed_cases: number;
             /** Input Tokens */
             input_tokens: number | null;
             /** Judge Cost Usd */
@@ -2851,6 +2873,7 @@ export interface operations {
                 tag?: string | null;
                 evaluator?: string | null;
                 result?: ("pass" | "fail" | "error" | "not_applicable" | "missing") | null;
+                cause?: ("app_failed" | "retrieval_miss" | "unsupported_claim" | "wrong_tool_use" | "wrong_answer" | "not_known" | "other_check") | null;
                 limit?: number;
                 cursor?: string | null;
             };

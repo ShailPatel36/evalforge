@@ -3,8 +3,10 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from evalforge.adapters.base import AdapterError
 from tests.integration.helpers import make_cases
-from tests.integration.test_api import app, client, ok  # noqa: F401
+from tests.integration.test_api import app, client, execute, ok, setup_run, start  # noqa: F401
+from tests.integration.test_executor import App
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -125,3 +127,29 @@ def test_trace_list_filters_and_leaves_out_input_and_output(client):  # noqa: F8
 def test_missing_ids_are_404(client):  # noqa: F811
     for path in ("configs", "gate-policies", "dataset-versions"):
         assert client.get(f"/{path}/{uuid.uuid4()}").status_code == 404
+
+
+def test_cause_filter_matches_the_summary(client):  # noqa: F811
+    run_id = ok(start(client, setup_run(client, n=6)), 202)["id"]
+
+    def fail_first(n):
+        if n == 1:
+            raise AdapterError("app_error", "broken")
+
+    class Mixed(App):
+        def invoke(self, case, timeout_s):
+            reply = super().invoke(case, timeout_s)
+            return reply.model_copy(update={"output": "wrong"}) if case.case_id in ("c001", "c002") else reply
+
+    execute(run_id, Mixed(fail_first))
+    summary = ok(client.get(f"/runs/{run_id}"))["summary"]
+    assert summary["causes"] == {"app_failed": 1, "not_known": 2} and summary["failed_cases"] == 3
+    for cause, n in summary["causes"].items():
+        page = ok(client.get(f"/runs/{run_id}/cases", params={"cause": cause, "limit": 1}))
+        assert (page["matched"], page["total"]) == (n, 6)
+        assert all(cause in row["causes"] for row in page["items"])
+        detail = ok(client.get(f"/run-cases/{page['items'][0]['run_case_id']}"))
+        assert cause in [c["kind"] for c in detail["causes"]] and all(c["reason"] for c in detail["causes"])
+    none = ok(client.get(f"/runs/{run_id}/cases", params={"cause": "retrieval_miss"}))
+    assert (none["matched"], none["items"]) == (0, [])
+    assert client.get(f"/runs/{run_id}/cases", params={"cause": "bad luck"}).status_code == 422

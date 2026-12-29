@@ -6,6 +6,7 @@ import re
 from typing import Any, Literal
 
 from evalforge.analysis.compare import Comparison
+from evalforge.analysis.diagnosis import LABELS
 from evalforge.analysis.metrics import RunSummary, RunView
 from evalforge.gates.policy import GateDecision
 
@@ -164,6 +165,12 @@ def _markdown(
             ["Estimated judge cost, total", _number(summary.judge_cost_usd, "USD")],
         ],
     )
+    if summary.causes:
+        lines += ["## Why cases failed", "", "A case can have several causes.", ""]
+        lines += _table(
+            ["Cause", "Cases"],
+            [[LABELS[k], f"{n} of {summary.failed_cases}"] for k, n in summary.causes.items()],
+        )
     if comparison:
         lines += ["## Compared with the baseline", ""]
         lines += [f"{comparison.paired_cases} paired cases, {len(comparison.excluded)} excluded.", ""]

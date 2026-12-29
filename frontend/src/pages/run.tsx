@@ -9,7 +9,7 @@ import { Dialog, EmptyState, ErrorNotice, Facts, Field, Loading, Missing, PageHe
 import { count, ms, percent, rate, score, tokens, usd, when } from '../lib/format'
 import { ExportMenu } from './export-menu'
 import { GatePanel, useDecisions } from './gate-panel'
-import { errorKind, evaluatorName, stopReason } from '../lib/names'
+import { CAUSES, errorKind, evaluatorName, stopReason, type CauseKind } from '../lib/names'
 
 type Metric = Schema<'EvaluatorMetric'>
 type Row = Schema<'RunCaseRow'>
@@ -140,6 +140,33 @@ function Evaluators({ summary }: { summary: Run['summary'] }) {
   )
 }
 
+function Causes({ summary }: { summary: Run['summary'] }) {
+  const causes = Object.entries(summary.causes) as [CauseKind, number][]
+  if (!causes.length) return null
+  return (
+    <section aria-labelledby="causes">
+      <h2 id="causes">Why cases failed</h2>
+      <p>{`${count(summary.failed_cases)} ${summary.failed_cases === 1 ? 'case' : 'cases'} failed. One case can have several causes.`}</p>
+      <TableBox label="Why cases failed">
+        <table>
+          <thead><tr><th>Cause</th><th className="number">Failed cases</th></tr></thead>
+          <tbody>
+            {causes.map(([kind, n]) => (
+              <tr key={kind}>
+                <th scope="row">
+                  <Link to={`?cause=${kind}`} preventScrollReset onClick={toCases}>{CAUSES[kind]}</Link>
+                  {kind === 'not_known' && <p className="quiet small">No check of the search gave a result, so a failed search cannot be ruled out.</p>}
+                </th>
+                <td className="number">{rate(n, summary.failed_cases)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableBox>
+    </section>
+  )
+}
+
 function Tags({ summary }: { summary: Run['summary'] }) {
   const tags = Object.entries(summary.by_tag)
   const names = Object.keys(summary.evaluators)
@@ -209,6 +236,7 @@ function Cases({ run }: { run: Run }) {
       <div className="filters">
         {select('Tag', 'tag', Object.keys(run.summary.by_tag).map((t) => [t, t]))}
         {select('App', 'status', APP_STATUSES.map((s) => [s, statusText(s)]))}
+        {select('Cause', 'cause', Object.entries(CAUSES))}
         {select('Evaluator', 'evaluator', evaluators.map((n) => [n, evaluatorName(n)]), {
           onChange: (e: { target: { value: string } }) =>
             choose({ evaluator: e.target.value, result: e.target.value && (filters.result ?? 'fail') }),
@@ -284,6 +312,7 @@ export function RunPage() {
         <Evaluators summary={run.summary} />
         <Tags summary={run.summary} />
       </section>
+      <Causes summary={run.summary} />
       {ended && <GatePanel run={run} decisions={decisions} shown={decision} onShow={setShownId} />}
       <Cases run={run} />
       {cancelling && <CancelRun run={run} onClose={() => setCancelling(false)} />}

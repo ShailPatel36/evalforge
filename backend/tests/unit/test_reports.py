@@ -85,3 +85,15 @@ def test_unknown_tokens_are_not_printed_as_none():
     silent.input_tokens = silent.output_tokens = None
     md = render("markdown", view([silent]))
     assert "unavailable / unavailable" in md and "None / None" not in md
+
+
+def test_reports_say_why_cases_failed():
+    md = render("markdown")
+    assert (
+        "## Why cases failed" in md
+        and "| App failed | 1 of 3 |" in md
+        and "| Cause not known | 2 of 3 |" in md
+    )
+    assert "A case can have several causes" in md
+    assert json.loads(render("json"))["summary"]["causes"] == {"app_failed": 1, "not_known": 2}
+    assert "Why cases failed" not in render("markdown", view(many("ppp")))

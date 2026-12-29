@@ -11,10 +11,10 @@ export function PageHeading({ title, children }: { title: string; children?: Rea
   )
 }
 
-/** One titled part of a page. */
-export function Part({ title, children }: { title: string; children: ReactNode }) {
+/** One titled part of a page. `anchor` lets a link on the page lead to it. */
+export function Part({ title, anchor, children }: { title: string; anchor?: string; children: ReactNode }) {
   const id = useId()
-  return <section className="part" aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>
+  return <section className="part" id={anchor} tabIndex={anchor ? -1 : undefined} aria-labelledby={id}><h2 id={id}>{title}</h2>{children}</section>
 }
 
 export const Facts = ({ facts }: { facts: [string, string][] }) => (

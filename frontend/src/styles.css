@@ -168,7 +168,7 @@ td ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
 .case-nav nav a { color: var(--link); text-decoration: underline; padding: 0; border: 0; }
 .items { list-style: none; padding: 0; display: grid; gap: 0.75rem; width: 100%; }
 .items li { display: grid; gap: 0.35rem; justify-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 0.9rem; overflow-wrap: anywhere; scroll-margin: 1rem; }
-.items li:target { outline: 3px solid var(--link); }
+.items li:target, .part:target, tr:target { outline: 3px solid var(--link); }
 .items h3 .quiet { font-weight: 400; }
 .reason { min-width: 18rem; }
 .reason > * + * { margin-top: 0.4rem; }

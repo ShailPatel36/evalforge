@@ -48,6 +48,33 @@ test('shows input, expected and actual output, documents, tool calls and every s
   expect(await screen.findByRole('row', { name: /^search help articles/ })).toBeVisible()
 })
 
+test('names each cause of the failure and leads to where it shows', async () => {
+  setup(caseDetail({
+    response: { retrieved: [], tool_calls: [{ name: 'lookup_order', arguments: {} }] },
+    results: ['judge_correctness', 'judge_groundedness', 'retrieval_recall', 'tool_arguments'].map((n) => result(n, 'fail')),
+    causes: [
+      { kind: 'retrieval_miss', evaluator: 'retrieval_recall', reason: 'Not found: refund-timing' },
+      { kind: 'unsupported_claim', evaluator: 'judge_groundedness', reason: 'Not in the context: lifetime' },
+      { kind: 'wrong_tool_use', evaluator: 'tool_arguments', reason: '1 of 1 expected calls missing' },
+    ],
+  }))
+  const { container } = open(URL)
+  const why = within(await screen.findByRole('region', { name: 'Why it failed' }))
+  expect(why.getByText('Right document not found')).toBeVisible()
+  expect(why.getByText('Not found: refund-timing')).toBeVisible()
+  for (const [name, target] of [['See the documents', 'documents'], ['See the score', 'score-judge_groundedness'], ['See the tool calls', 'tool-calls']] as const) {
+    expect(why.getByRole('link', { name })).toHaveAttribute('href', `#${target}`)
+    expect(container.querySelector(`#${target}`)).not.toBeNull()
+  }
+})
+
+test('a case that did not fail has no such section', async () => {
+  setup(caseDetail({ results: [result('judge_correctness', 'pass')] }))
+  open(URL)
+  await screen.findByRole('heading', { name: 'Case S015' })
+  expect(screen.queryByRole('heading', { name: 'Why it failed' })).toBeNull()
+})
+
 test('says what is not there instead of leaving a gap', async () => {
   setup(caseDetail({ trace_id: null, response: null, latency_ms: null, app_cost_usd: null }, { expected_output: null, reference_context: [] }))
   open(URL)
