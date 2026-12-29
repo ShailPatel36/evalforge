@@ -24,7 +24,14 @@ LABELS: dict[CauseKind, str] = {
     "not_known": "Cause not known",
     "other_check": "Another check failed",
 }
-TOOL_CHECKS = ("tool_arguments", "forbidden_tools")
+TOOL_CHECKS = (
+    "tool_arguments",
+    "forbidden_tools",
+    "tool_path",
+    "tool_schema",
+    "step_budget",
+    "error_recovery",
+)
 
 
 class Cause(BaseModel):
@@ -51,6 +58,8 @@ def causes_of(app_status: str, results: Mapping[str, str]) -> list[tuple[CauseKi
     if "judge_correctness" in failed:
         search_is_cleared = results.get("retrieval_recall") in ("pass", "not_applicable")
         return [("wrong_answer" if search_is_cleared else "not_known", "judge_correctness")]
+    if "task_success" in failed:
+        return [("wrong_answer", "task_success")]
     return [("other_check", sorted(failed)[0])]
 
 

@@ -296,10 +296,18 @@ def test_app_gets_the_metadata_without_grading_hints(db, project, deps):
             seen.append(case.metadata)
             return super().invoke(case, timeout_s)
 
-    meta = {"channel": "email", "required_terms": ["a"], "forbidden_terms": ["b"], "forbidden_tools": ["c"]}
+    meta = {
+        "channel": "email",
+        "simulate_tool_error": "t",
+        "tool_rules": {},
+        "expected_outcome": {},
+        "required_terms": ["a"],
+        "forbidden_terms": ["b"],
+        "forbidden_tools": ["c"],
+    }
     run = make_run(db, project, cases=make_cases(1, metadata=meta))
     execute_run(run.id, deps(Spy()))
-    assert seen == [{"channel": "email"}]
+    assert seen == [{"channel": "email", "simulate_tool_error": "t"}]
 
 
 class OneOdd(App):

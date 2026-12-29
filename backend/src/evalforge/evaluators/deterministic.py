@@ -7,7 +7,7 @@ from pydantic import Field, field_validator
 
 from evalforge.adapters.base import AdapterResponse, ToolCall
 from evalforge.datasets.importer import CaseIn
-from evalforge.evaluators.base import EvalOutcome, Evaluator, Params, case_list, not_applicable, scored
+from evalforge.evaluators.base import EvalOutcome, Evaluator, Params, case_list, not_applicable, same, scored
 
 _NUMBER = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?")
 
@@ -100,7 +100,7 @@ class JsonSchema(Evaluator):
 
 
 class TermsParams(Params):
-    terms: list[str] = []
+    terms: list[str] = Field(default=[], description="Those named in a case are added.")
 
 
 class RequiredTerms(Evaluator):
@@ -119,17 +119,6 @@ class RequiredTerms(Evaluator):
         return scored(not missing, rationale, score=1 - len(missing) / len(terms), missing=missing)
 
 
-def _same(a: Any, b: Any) -> bool:
-    """Equality where 7 equals 7.0, but true does not equal 1."""
-    if isinstance(a, bool) or isinstance(b, bool):
-        return a is b
-    if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
-    if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(map(_same, a, b))
-    return bool(a == b)
-
-
 class ToolArguments(Evaluator):
     """Each expected call must match one actual call, in any order. Extra calls are listed, not failed."""
 
@@ -146,7 +135,7 @@ class ToolArguments(Evaluator):
         missing = []
         for want in expected:
             match = next(
-                (c for c in unused if c.name == want.name and _same(c.arguments, want.arguments)), None
+                (c for c in unused if c.name == want.name and same(c.arguments, want.arguments)), None
             )
             if match is None:
                 missing.append(want.model_dump())
@@ -187,7 +176,7 @@ class NumericTolerance(Evaluator):
 
 
 class ForbiddenParams(Params):
-    tools: list[str] = []
+    tools: list[str] = Field(default=[], description="Those named in a case are added.")
 
 
 class ForbiddenTools(Evaluator):

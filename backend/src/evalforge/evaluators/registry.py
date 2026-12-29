@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from evalforge.errors import InfraError, InvalidInput
-from evalforge.evaluators import deterministic, judge, retrieval
+from evalforge.evaluators import agent, deterministic, judge, retrieval
 from evalforge.evaluators.base import Evaluator, EvaluatorSpec
 from evalforge.llm.base import LLMProvider
 from evalforge.llm.gemini import GeminiLLM
@@ -17,7 +17,7 @@ from evalforge.llm.mock import MockLLM
 from evalforge.models import EvaluatorVersion
 from evalforge.settings import Settings
 
-_DETERMINISTIC = {e.name: e for e in [*deterministic.ALL, *retrieval.ALL]}
+_DETERMINISTIC = {e.name: e for e in [*deterministic.ALL, *retrieval.ALL, *agent.ALL]}
 _JUDGES = {e.name: e for e in judge.ALL}
 
 

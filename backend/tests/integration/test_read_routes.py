@@ -95,7 +95,7 @@ def test_version_page_names_its_dataset(client):  # noqa: F811
 def test_evaluator_catalogue_matches_the_registry(client):  # noqa: F811
     catalogue = ok(client.get("/evaluators"))
     kinds = [e["kind"] for e in catalogue]
-    assert (kinds.count("rule"), kinds.count("judge")) == (11, 5)
+    assert (kinds.count("rule"), kinds.count("judge")) == (16, 5)
     assert all(e["description"] and e["params_schema"]["type"] == "object" for e in catalogue)
     regex = next(e for e in catalogue if e["name"] == "regex")
     assert regex["params_schema"]["required"] == ["pattern"]

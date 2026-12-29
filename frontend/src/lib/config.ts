@@ -24,7 +24,7 @@ export function settingFields(info: EvaluatorInfo): SettingField[] {
       kind,
       hint: [
         setting.description,
-        kind === 'lines' && 'One on each line. Those named in a case are added.',
+        kind === 'lines' && 'One on each line.',
         kind === 'number' && setting.default != null && `${setting.default} if left empty.`,
       ].filter(Boolean).join(' ') || undefined,
       required: required.includes(key),

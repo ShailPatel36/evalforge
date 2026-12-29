@@ -60,7 +60,9 @@ class Evaluator:
 
 
 # Metadata that evaluators read. It gives the answer away, so it is never sent to the app.
-GRADING_KEYS = frozenset({"required_terms", "forbidden_terms", "forbidden_tools"})
+GRADING_KEYS = frozenset(
+    {"required_terms", "forbidden_terms", "forbidden_tools", "tool_rules", "expected_outcome"}
+)
 
 
 def case_list(case: CaseIn, key: str) -> list[str]:
@@ -80,3 +82,14 @@ def scored(passed: bool, rationale: str, *, score: float | None = None, **eviden
         rationale=rationale,
         evidence=[evidence] if evidence else [],
     )
+
+
+def same(a: Any, b: Any) -> bool:
+    """Equality where 7 equals 7.0, but true does not equal 1."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(same, a, b))
+    return bool(a == b)

@@ -22,7 +22,7 @@ function SettingInput({ field, value, error, check, onChange }: {
   onChange: (value: string) => void
 }) {
   if (field.kind === 'json')
-    return <JsonField label={field.label} shape="object" value={value} check={check} error={error} onChange={onChange} />
+    return <JsonField label={field.label} hint={field.hint} shape="object" value={value} check={check} error={error} onChange={onChange} />
   return (
     <Field label={field.label} hint={field.hint} error={error}>
       {(p) => field.kind === 'lines'

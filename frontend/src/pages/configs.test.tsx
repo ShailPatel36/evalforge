@@ -95,6 +95,13 @@ test('optional numbers and yes-or-no settings are sent as numbers and true or fa
   ] })
 })
 
+test('a list explains itself in the words of the API', async () => {
+  setup()
+  const { user } = open(NEW)
+  await fill(user, 'Required terms')
+  expect(screen.getByLabelText('Terms')).toHaveAccessibleDescription('Those named in a case are added. One on each line.')
+})
+
 test('a setting saved as null or false opens as it was', async () => {
   const api = setup()
   const old = { ...BODY, evaluators: [{ name: 'retrieval_recall', params: { k: null } }, { name: 'citation_validity', params: { required: false } }] }
