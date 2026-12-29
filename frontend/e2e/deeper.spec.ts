@@ -72,6 +72,13 @@ test('two people rate answers without seeing where they come from, and too few r
     await expect(page.getByText(`Every answer is rated. Thank you, ${who}.`)).toBeVisible()
   }
   await page.getByRole('link', { name: 'Compare the judges with the reviewers' }).click()
+  await expect(page.getByText('The judges stay hidden until this review is finished')).toBeVisible()
+  await expect(page.getByRole('table')).toHaveCount(0)
+  await page.getByRole('link', { name: /^Back to Browser test/ }).click()
+  await page.getByRole('button', { name: 'Finish review' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Finish review' }).click()
+  await expect(page.getByText(/This review was finished on/)).toBeVisible()
+  await page.getByRole('link', { name: 'Compare the judges with the reviewers' }).click()
   const correct = page.getByRole('table', { name: 'Is the answer correct?' })
   await expect(correct).toContainText(/\d of 2 \(/)
   await expect(correct).toContainText('Not available')

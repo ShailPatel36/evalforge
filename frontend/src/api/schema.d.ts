@@ -552,10 +552,31 @@ export interface paths {
         /**
          * Agreement
          * @description How often each judge agrees with the reviewers. Only answers that every reviewer has rated are used.
+         *     It says nothing about the judges until the review is finished, so that no rating can follow a judge.
          */
         get: operations["agreement_review_sets__set_id__agreement_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review-sets/{set_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish
+         * @description Closes the ratings for good and opens the comparison with the judges.
+         */
+        post: operations["finish_review_sets__set_id__finish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -818,12 +839,23 @@ export interface components {
     schemas: {
         /** AgreementOut */
         AgreementOut: {
+            /** Finished At */
+            finished_at: string | null;
             /** Items */
             items: number;
-            /** Questions */
+            /** Progress */
+            progress: {
+                [key: string]: number;
+            };
+            /**
+             * Questions
+             * @description Empty until the review is finished
+             */
             questions: components["schemas"]["QuestionAgreement"][];
             /** Reviewers */
             reviewers: string[];
+            /** Select */
+            select: ("all" | "failed" | "disputed") | null;
             /**
              * Set Id
              * Format: uuid
@@ -1770,6 +1802,11 @@ export interface components {
             /** Final */
             final: components["schemas"]["RatingOut"][] | null;
             /**
+             * Finished
+             * @description Ratings are closed
+             */
+            finished: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -1857,6 +1894,11 @@ export interface components {
              */
             created_at: string;
             /**
+             * Finished At
+             * @description Set once ratings are closed
+             */
+            finished_at: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -1876,6 +1918,11 @@ export interface components {
             questions: ("correctness" | "groundedness")[];
             /** Reviewers */
             reviewers: string[];
+            /**
+             * Select
+             * @description How the answers were chosen. Null if that was not stored
+             */
+            select: ("all" | "failed" | "disputed") | null;
         };
         /** ReviewToolCall */
         ReviewToolCall: {
@@ -3802,6 +3849,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgreementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_review_sets__set_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-project-id"?: string | null;
+            };
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSetOut"];
                 };
             };
             /** @description Validation Error */

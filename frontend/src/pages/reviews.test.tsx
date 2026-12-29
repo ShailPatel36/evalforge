@@ -220,3 +220,67 @@ test('text from the app stays text', async () => {
   await answerShown(2)
   expect(container.querySelector('main img')).toBeNull()
 })
+
+test('a decision can be corrected', async () => {
+  const both = { own: [rating('Ann', 'correctness', 'pass'), rating('Ann', 'groundedness', 'pass')], others: [rating('Bo', 'correctness', 'fail'), rating('Bo', 'groundedness', 'pass')], needs_decision: [] }
+  const api = setup({
+    'GET /review-items/i1': reviewItem(1, { ...both, final: [rating('Ann', 'correctness', 'fail', 'Bo is right')] }),
+    'POST /review-items/i1/ratings': reviewItem(1, { ...both, final: [rating('Ann', 'correctness', 'pass', 'A slip')] }),
+  })
+  const { user } = open(`${RATE}/i1?as=Ann`)
+  await user.click(await screen.findByRole('button', { name: 'Change decision' }))
+  expect(screen.getByRole('button', { name: 'Keep decision' })).toHaveFocus() // the keyboard does not lose its place
+  const decide = within(screen.getByRole('region', { name: 'Final decision' }))
+  expect(decide.getByRole('radio', { name: 'No' })).toBeChecked()
+  await user.click(decide.getByRole('radio', { name: 'Yes' }))
+  await user.clear(decide.getByLabelText('Reason'))
+  await user.type(decide.getByLabelText('Reason'), 'A slip')
+  await user.click(decide.getByRole('button', { name: 'Save decision' }))
+  expect(await screen.findByText('A slip')).toBeVisible()
+  expect(api.last('POST /review-items/i1/ratings')!.body).toEqual({ reviewer: 'Ann', answers: { correctness: 'pass' }, note: 'A slip', final: true })
+  expect(screen.queryByRole('region', { name: 'Final decision' })).toBeNull()
+})
+
+test('finishing a review says what it closes, and then opens the comparison', async () => {
+  const api = setup({ 'POST /review-sets/s1/finish': () => { const done = reviewSet({ finished_at: '2026-12-02T10:00:00Z' }); api.set('GET /review-sets/s1', done); return done } })
+  const { user } = open(`${BASE}/s1`)
+  await user.click(await screen.findByRole('button', { name: 'Finish review' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Finish this review?' }))
+  expect(dialog.getByText(/No rating can be added or changed after this/)).toBeVisible()
+  expect(dialog.getByText('Bo: 0 of 3')).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: 'Finish review' }))
+  expect(await screen.findByText(/This review was finished on/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Finish review' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Continue as Ann' })).toBeNull()
+})
+
+test('a review that cannot be finished yet says why', async () => {
+  setup({ 'POST /review-sets/s1/finish': problem(422, 'There is nothing to compare until every reviewer has rated the same answer') })
+  const { user } = open(`${BASE}/s1`)
+  await user.click(await screen.findByRole('button', { name: 'Finish review' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Finish this review?' }))
+  await user.click(dialog.getByRole('button', { name: 'Finish review' }))
+  expect(await dialog.findByText(/nothing to compare until every reviewer/)).toBeVisible()
+})
+
+test('a finished review can be read but not rated', async () => {
+  setup({ 'GET /review-items/i2': reviewItem(2, { finished: true, needs_decision: [] }) })
+  open(`${RATE}/i2?as=Ann`)
+  await answerShown(2)
+  expect(screen.getByText('This review is finished, so its ratings can no longer change.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Save and next' })).toBeNull()
+})
+
+test('says how the answers were chosen', async () => {
+  setup({ 'GET /review-sets/s1': reviewSet({ select: 'failed' }) })
+  open(`${BASE}/s1`)
+  expect(await screen.findByText('Which answers: Answers that failed a check')).toBeVisible()
+})
+
+test('if the app found nothing, support is judged by the right documents, as the judge does', async () => {
+  setup({ 'GET /review-items/i2': reviewItem(2, { retrieved: [] }) })
+  open(`${RATE}/i2?as=Ann`)
+  await answerShown(2)
+  expect(supported().getByText('The app found no documents, so go by the documents that hold the right answer, or by what its tools returned.')).toBeVisible()
+  expect(screen.getByText('Refunds take 5 working days.')).toBeVisible()
+})

@@ -243,7 +243,7 @@ export const testCase = (id: string, more: Partial<Schema<'CaseIn'>> = {}): Sche
 
 export const reviewSet = (more: Partial<Schema<'ReviewSetOut'>> = {}): Schema<'ReviewSetOut'> => ({
   id: 's1', name: 'calibration', questions: ['correctness', 'groundedness'], reviewers: ['Ann', 'Bo'],
-  created_at: '2026-12-01T10:00:00Z', items: 3, progress: { Ann: 1, Bo: 0 }, ...more,
+  created_at: '2026-12-01T10:00:00Z', items: 3, progress: { Ann: 1, Bo: 0 }, select: 'all', finished_at: null, ...more,
 })
 export const reviewRow = (position: number, more: Partial<Schema<'ReviewItemRow'>> = {}): Schema<'ReviewItemRow'> => ({
   id: `i${position}`, position, input: `Question ${position}?`, rated: false, needs_decision: null, ...more,
@@ -255,7 +255,7 @@ export const reviewItem = (position: number, more: Partial<Schema<'ReviewItemOut
   id: `i${position}`, set_id: 's1', set_name: 'calibration', position, total: 3, questions: ['correctness', 'groundedness'],
   input: `Question ${position}?`, expected_output: 'Within 5 working days.', reference_context: [{ doc_id: 'refund-timing', text: 'Refunds take 5 working days.' }],
   retrieved: [{ doc_id: 'returns-policy', text: 'Returns are free.' }], tool_calls: [], output: `Answer number ${position}`,
-  own: [], others: null, final: null, needs_decision: null, ...more,
+  own: [], others: null, final: null, needs_decision: null, finished: false, ...more,
 })
 type Judge = Schema<'JudgeAgreement'>
 export const judge = (more: Partial<Judge> = {}): Judge => ({
@@ -266,8 +266,9 @@ export const judge = (more: Partial<Judge> = {}): Judge => ({
   differences: [{ item_id: 'i2', position: 2, input: 'Question 2?', judge: 'pass', person: 'fail', judge_reason: 'All terms match', run_id: 'r1', run_case_id: 'rc9' }],
   ...more,
 })
-export const agreement = (questions: Schema<'QuestionAgreement'>[]): Schema<'AgreementOut'> => ({
+export const agreement = (questions: Schema<'QuestionAgreement'>[], more: Partial<Schema<'AgreementOut'>> = {}): Schema<'AgreementOut'> => ({
   set_id: 's1', set_name: 'calibration', items: 40, reviewers: ['Ann', 'Bo'], questions,
+  progress: { Ann: 40, Bo: 40 }, select: 'all', finished_at: '2026-12-02T10:00:00Z', ...more,
 })
 export const proposal = (more: Partial<Schema<'ProposalOut'>> = {}): Schema<'ProposalOut'> => ({
   id: 'cp1', trace_id: 't1', dataset_id: 'd1', dataset_name: 'support', case: testCase('case-3fa9c1'), note: 'Promises too much', proposed_by: 'Ann',

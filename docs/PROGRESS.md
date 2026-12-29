@@ -136,17 +136,17 @@ One case can have several causes.
 
 ### Tests
 
-611 backend, 181 dashboard and 75 browser tests passed on a development laptop. In the first run on GitHub Actions, on
-2026-12-29, all passed except one browser test, which clicked while the page was still loading. The test is corrected.
+627 backend, 191 dashboard and 79 browser tests passed on a development laptop after the fixes of the review below. The
+version before those fixes passed all its tests on GitHub Actions on 2026-12-29.
 The new browser tests cover:
 
 - **From a failure to a test:** see that the weak version fails mostly because the right document was not found, open
   such a case, propose it, approve it into a draft, and follow it back to its trace.
 - **Agent:** find the step where the weak agent went wrong.
-- **Review:** two people rate two answers with the keyboard. What the browser receives names no run or version, and the
-  page says there are too few ratings for a kappa.
+- **Review:** two people rate two answers with the keyboard. What the browser receives names no run or version, the
+  judges stay hidden until the review is finished, and then the page says there are too few ratings for a kappa.
 - **Override:** a critical case is overridden to failed, and the gate decision stays the same.
-- **Accessibility:** 25 pages and seven dialogs, in light and dark, with no axe violations and no sideways scroll at 375
+- **Accessibility:** 27 pages and seven dialogs, in light and dark, with no axe violations and no sideways scroll at 375
   or 320 px.
 
 They also found a fault: a new case ID that looked like a card number was silently changed when it was saved. It is now
@@ -155,27 +155,48 @@ refused with a message.
 ### API response times
 
 Measured as in Phase 2, on a laptop, with 100-case runs and a review of 100 answers rated by two people. 21 read routes;
-the slowest p95 was 228 ms (limit 500 ms). In an earlier run the same day it was 396 ms.
+the slowest p95 was 214 ms (limit 500 ms). In earlier runs it was up to 396 ms.
 
 | Request | p50 | p95 |
 |---|---|---|
-| comparison | 94 ms | 228 ms |
-| run summary | 57 ms | 154 ms |
-| agreement of judges and reviewers | 39 ms | 114 ms |
-| answers of a review | 20 ms | 32 ms |
-| proposed cases | 11 ms | 23 ms |
+| run summary | 77 ms | 214 ms |
+| comparison | 82 ms | 157 ms |
+| agreement of judges and reviewers | 32 ms | 42 ms |
+| answers of a review | 16 ms | 24 ms |
+| proposed cases | 9 ms | 12 ms |
+
+### Independent review of the deeper checks
+
+One review by a separate Claude agent that had not built them: nothing critical, four important findings and seven minor
+ones. All are fixed. The faults in the code each got a test that failed first:
+
+- A final decision still counted after the reviewers had come to agree, and could not be corrected. It now counts only
+  while they disagree, and can be changed until the review is finished.
+- A review of only failed or unclear answers could replace the full one in a report. A review now stores how its answers
+  were picked, and reports use only finished reviews of all answers.
+- A rating could be changed after seeing what the judge said. The judges now stay hidden until somebody finishes the
+  review, which closes its ratings for good.
+- Your own evaluator could stop the whole run by returning a value that cannot be stored. That is now an evaluation
+  error for that case.
+- Minor: a password or key in a proposed case is refused, not silently removed; recall at exactly its pass mark passes;
+  the recovery check says when tool calls were not reported; your own evaluators get copies; reviewers and the judge
+  use the same documents when the app found none; a report no longer says that people rated answers when nobody did;
+  and the README calls your own evaluator a class.
 
 ### Known limits of the deeper checks
 
 - Reviewer names are typed, not proven. Anyone with a write key can rate under any name.
-- An answer is compared with a judge only after every reviewer has rated it, so one who stops early holds it back.
+- An answer is compared with a judge only if every reviewer has rated it. Finishing a review is final: to rate more,
+  make a new one.
+- The rating page hides scores, but a reviewer who opens the run itself can still see them.
+- Reviews made before migration 0012 did not store how their answers were picked, so reports do not use them.
 - Kappa is shown from 20 rated answers on. That is a minimum, not a promise that the number is exact.
 - A cause is worked out from the checks that ran. Without a search check, the page says that a failed search cannot be
   ruled out.
 
 ## Next
 
-- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): the real Gemini sample, the calibration by
-  a person, and one independent review
+- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): the real Gemini sample and the calibration
+  by a person
 - [Phase 4](superpowers/plans/2026-12-28-phase-4-showcase.md), not started: public view-only demo, pictures, diagram,
   demo script

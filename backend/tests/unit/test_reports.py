@@ -113,6 +113,9 @@ def test_reports_say_whether_a_judge_was_checked_by_people():
     md = render_report(CAND, s, None, None, "markdown", calibration)
     assert "| judge_correctness | 30 of 40 answers | 0.50 " in md
     assert "| judge_groundedness | not done | not done |" in md
+    assert "did not show the judge's scores" in md
+    none = render_report(CAND, s, None, None, "markdown", {"judge_correctness": None})
+    assert "People rated" not in none and "No finished review" in none
     data = json.loads(render_report(CAND, s, None, None, "json", calibration))["calibration"]
     assert data["judge_correctness"]["result"]["n"] == 40 and data["judge_groundedness"] is None
     assert "checked by people" not in render("markdown")  # this run used no judge

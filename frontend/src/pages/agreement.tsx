@@ -6,6 +6,7 @@ import { PlainText } from '../components/PlainText'
 import { ErrorNotice, Loading, Missing, PageHeading, Part, TableBox, isMissing } from '../components/ui'
 import { count, percent, rate, score } from '../lib/format'
 import { QUESTIONS, VERDICTS } from '../lib/names'
+import { Progress } from './reviews'
 
 type Judge = Schema<'JudgeAgreement'>
 
@@ -88,6 +89,13 @@ function Differences({ judge, named }: { judge: Judge; named: boolean }) {
   )
 }
 
+/** Why the numbers of this review do not describe the judge on usual answers. */
+const NOT_TYPICAL = {
+  failed: 'These answers were picked because they failed a check',
+  disputed: 'These answers were picked because they were unclear',
+  unknown: 'How these answers were picked was not stored',
+}
+
 export function AgreementPage() {
   const { setId = '' } = useParams()
   const { project } = useProject()
@@ -95,12 +103,19 @@ export function AgreementPage() {
   if (isMissing(loaded.error)) return <Missing what="Review" />
   if (loaded.error) return <ErrorNotice error={loaded.error} onRetry={() => loaded.refetch()} />
   if (!loaded.data) return <Loading what="the comparison" />
-  const { set_name, questions } = loaded.data
+  const { set_name, questions, select, finished_at } = loaded.data
   return (
     <>
       <p><Link to={`/p/${project.id}/reviews/${setId}`}>{`Back to ${set_name}`}</Link></p>
       <PageHeading title="Judges and reviewers" />
-      <p>An answer counts here once every reviewer has rated it. Kappa takes away the agreement that chance alone would give: 1 is full agreement, and 0 is no better than chance. The smaller numbers are 95% intervals.</p>
+      {select !== 'all' && <p className="notice">{`${NOT_TYPICAL[select ?? 'unknown']}, so a judge may do better or worse on others. Reports do not use this review.`}</p>}
+      {!finished_at && (
+        <Part title="Not finished yet">
+          <p>The judges stay hidden until this review is finished, so that no rating can be changed to fit them. Rated so far:</p>
+          <Progress review={loaded.data} />
+        </Part>
+      )}
+      {finished_at && <p>An answer counts here once every reviewer has rated it. Kappa takes away the agreement that chance alone would give: 1 is full agreement, and 0 is no better than chance. The smaller numbers are 95% intervals.</p>}
       {questions.map(({ question, judges }) => {
         const { ask } = QUESTIONS[question]
         return (

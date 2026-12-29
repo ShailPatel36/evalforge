@@ -87,3 +87,10 @@ def test_citations():
 def test_citation_pattern_must_have_one_group(pattern):
     with pytest.raises(InvalidInput, match="Invalid settings"):
         cite("x", pattern=pattern)
+
+
+@pytest.mark.parametrize("found,wanted,mark", [(1, 5, 0.2), (3, 10, 0.3), (2, 3, 2 / 3)])
+def test_recall_at_exactly_its_pass_mark_passes(found, wanted, mark):
+    names = [str(n) for n in range(wanted)]
+    r = recall(want=names, found=names[:found], pass_mark=mark)
+    assert (r.status, r.score) == ("pass", found / wanted)

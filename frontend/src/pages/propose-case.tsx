@@ -39,7 +39,7 @@ function Form({ traceId, draft }: { traceId: string; draft: Schema<'CaseDraft'> 
   if (!datasets.data.items.length) return <p>There is no dataset to add a case to. <Link to={`/p/${project.id}/datasets`}>Create one</Link> first.</p>
   return (
     <form className="page-form narrow" onSubmit={submit} noValidate>
-      <p>Check the question, and write what the app should have answered. The case enters the dataset once somebody approves it.</p>
+      <p>Check the question, and write what the app should have answered. The case enters the dataset once somebody approves it. Emails, phone numbers and card numbers are taken out when you save, and a case with a password or a key is refused.</p>
       <Field label="Dataset" error={tried && !dataset ? 'Choose a dataset.' : undefined}>
         {(p) => (
           <select {...p} value={dataset} onChange={(e) => setDataset(e.target.value)}>

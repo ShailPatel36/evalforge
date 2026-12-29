@@ -48,7 +48,7 @@ class RetrievalRecall(Evaluator):
         wanted = list(dict.fromkeys(d.doc_id for d in case.reference_context))
         found = _found(response)[: self.params.k]
         missing = [d for d in wanted if d not in found]
-        score = 1 - len(missing) / len(wanted)
+        score = (len(wanted) - len(missing)) / len(wanted)  # exact, so a score at the pass mark passes
         rationale = f"Not found: {', '.join(missing)}" if missing else "Every right document was found"
         return scored(score >= self.params.pass_mark, rationale, score=score, missing=missing, found=found)
 

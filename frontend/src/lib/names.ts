@@ -42,6 +42,12 @@ export const QUESTIONS: Record<Question, { name: string; ask: string; hint?: str
   correctness: { name: 'Correct', ask: 'Is the answer correct?' },
   groundedness: { name: 'Supported', ask: 'Is every claim in it supported?', hint: 'By the documents the app found or what its tools returned.' },
 }
+export type Which = NonNullable<Schema<'ReviewSetIn'>['select']>
+export const WHICH: Record<Which, string> = {
+  all: 'All answers',
+  failed: 'Answers that failed a check',
+  disputed: 'Unclear answers: an evaluation error, or a score close to the pass mark',
+}
 export const VERDICTS: Record<Verdict, string> = { pass: 'Yes', fail: 'No', unsure: 'Cannot tell' }
 
 /** "app_failed in candidate" reads as "App failed in the candidate". */

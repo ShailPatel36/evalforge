@@ -220,3 +220,9 @@ def test_one_and_true_are_different_arguments():
 
 def test_an_empty_list_of_paths_is_a_mistake():
     assert path({"paths": []}, [A]).status == "error"
+
+
+def test_recovery_does_not_claim_that_no_call_failed_when_calls_were_not_reported():
+    r = recovery(None)
+    assert (r.status, r.rationale) == ("not_applicable", "The app did not report its tool calls")
+    assert recovery([]).rationale == "No tool call failed"

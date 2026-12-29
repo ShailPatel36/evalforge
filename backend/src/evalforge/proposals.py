@@ -48,16 +48,18 @@ def draft_case(db: Session, trace: Trace) -> tuple[CaseIn, uuid.UUID | None]:
 
 
 def _clean(case: CaseIn, private: set[str]) -> CaseIn:
+    given = case.model_dump(mode="json")
+    # As it was typed: a secret that is quietly cut out would leave another test case than the person meant.
+    if found := [name for name, value in given.items() if has_secret(value)]:
+        message = "This looks like a password or a key. Remove it"
+        raise InvalidInput(
+            f"{message} from {', '.join(found)}", [{"field": f"case.{n}", "message": message} for n in found]
+        )
     # Field by field, so that a project's private field called "input" cannot blank the question itself.
-    body = {name: redact(value, private) for name, value in case.model_dump(mode="json").items()}
+    body = {name: redact(value, private) for name, value in given.items()}
     if body["case_id"] != case.case_id:  # a changed ID would surprise people, and two IDs could become one
         message = "This looks like a personal detail or a key. Choose another ID"
         raise InvalidInput(message, [{"field": "case.case_id", "message": message}])
-    if left := [name for name, value in body.items() if has_secret(value)]:
-        message = "This looks like a password or a key. Remove it"
-        raise InvalidInput(
-            f"{message} from {', '.join(left)}", [{"field": f"case.{n}", "message": message} for n in left]
-        )
     return CaseIn.model_validate(body)
 
 

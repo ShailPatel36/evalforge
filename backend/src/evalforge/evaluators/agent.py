@@ -276,7 +276,7 @@ class ErrorRecovery(Evaluator):
             return _error(f"The case asks for {planned} to fail, but it did not, so nothing was tested")
         failures = {c.name: i for i, c in enumerate(calls, 1) if c.error is not None}  # each tool's last one
         if not failures:
-            return not_applicable("No tool call failed")
+            return not_applicable("No tool call failed" if _reported(response) else NOT_REPORTED)
         answer = (response.output or "").casefold()
         if any(t.casefold() in answer for t in self.params.tell_user_terms):
             return scored(True, "The answer tells the user that something failed")

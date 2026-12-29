@@ -230,26 +230,31 @@ def test_the_suggested_id_does_not_name_the_trace(client):  # noqa: F811
 # --- what may be stored
 
 
-def test_personal_details_and_secrets_do_not_get_in(client, place):  # noqa: F811
+def test_personal_details_do_not_get_in(client, place):  # noqa: F811
     trace, dataset, draft = place
     made = ok(
-        propose(
-            client,
-            trace,
-            dataset,
-            input="I am bo@mail.test, password: hunter2",
-            expected_output="Call 555-123-4567",
-            reference_context=[{"doc_id": "d", "text": "Key sk-abcdefghijklmnopqrst"}],
-        ),
-        201,
+        propose(client, trace, dataset, input="I am bo@mail.test", expected_output="Call 555-123-4567"), 201
     )
     ok(approve(client, made["id"], draft))
     text = json.dumps([ok(client.get(f"/case-proposals/{made['id']}")), cases(client, draft)])
-    for private in ("bo@mail.test", "hunter2", "555-123-4567", "sk-abc"):
-        assert private not in text
-    r = propose(client, trace, dataset, metadata={"api_key": "abc123"})
-    assert r.status_code == 422 and "abc123" not in r.text
-    assert [d["field"] for d in r.json()["error"]["details"]] == ["case.metadata"]
+    assert "bo@mail.test" not in text and "555-123-4567" not in text
+
+
+@pytest.mark.parametrize(
+    "field,value,secret",
+    [
+        ("input", "My password: hunter2", "hunter2"),
+        ("expected_output", "Use sk-abcdefghijklmnopqrst", "sk-abc"),
+        ("reference_context", [{"doc_id": "d", "text": "Key sk-abcdefghijklmnopqrst"}], "sk-abc"),
+        ("metadata", {"api_key": "abc123"}, "abc123"),
+    ],
+)
+def test_a_secret_is_refused_and_its_field_is_named(client, place, field, value, secret):  # noqa: F811
+    trace, dataset, _ = place
+    r = propose(client, trace, dataset, **{field: value})
+    assert r.status_code == 422 and secret not in r.text
+    assert [d["field"] for d in r.json()["error"]["details"]] == [f"case.{field}"]
+    assert ok(client.get("/case-proposals"))["items"] == []
 
 
 def test_the_projects_own_private_fields_are_blanked_but_never_the_question(client, db, project, place):  # noqa: F811

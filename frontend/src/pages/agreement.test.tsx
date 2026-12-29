@@ -59,3 +59,21 @@ test('the review leads to it, and an unknown review is named', async () => {
   await user.click(await screen.findByRole('link', { name: 'Compare the judges with the reviewers' }))
   expect(await screen.findByText(/Review.*not/i)).toBeVisible()
 })
+
+test('before the review is finished it shows no judge, only how far the reviewers are', async () => {
+  fakeApi({ 'GET /session': KEY_SESSION, 'GET /review-sets/s1/agreement': agreement([], { finished_at: null, progress: { Ann: 40, Bo: 12 } }) })
+  open(PATH)
+  expect(await screen.findByText(/The judges stay hidden until this review is finished/)).toBeVisible()
+  expect(screen.getByText('Bo: 12 of 40')).toBeVisible()
+  expect(screen.queryByRole('table')).toBeNull()
+})
+
+test.each([
+  ['failed', /picked because they failed a check.*Reports do not use this review/],
+  ['disputed', /picked because they were unclear.*Reports do not use this review/],
+  [null, /was not stored.*Reports do not use this review/],
+] as const)('says when the answers are not typical (%s)', async (select, text) => {
+  fakeApi({ 'GET /session': KEY_SESSION, 'GET /review-sets/s1/agreement': agreement([{ question: 'correctness', judges: [judge()] }], { select }) })
+  open(PATH)
+  expect(await screen.findByText(text)).toBeVisible()
+})

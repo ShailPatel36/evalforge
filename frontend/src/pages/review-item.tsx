@@ -30,8 +30,15 @@ function useNumberKeys() {
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.closest('textarea, select, input:not([type="radio"], [type="checkbox"])') !== null
 
-function QuestionChoice({ question, name, value, firstKey, choices = CHOICES, error, onChange }: {
+/** What to go by. The judge uses the case's own documents too when the app found none, so people must as well. */
+const hintFor = (question: Question, item: Item) =>
+  question === 'groundedness' && !item.retrieved.length && item.reference_context.length
+    ? 'The app found no documents, so go by the documents that hold the right answer, or by what its tools returned.'
+    : QUESTIONS[question].hint
+
+function QuestionChoice({ question, hint, name, value, firstKey, choices = CHOICES, error, onChange }: {
   question: Question
+  hint: string | undefined
   name: string
   value: Verdict | undefined
   firstKey?: number // the number key of the first choice, if keys are in use
@@ -39,11 +46,11 @@ function QuestionChoice({ question, name, value, firstKey, choices = CHOICES, er
   error?: string
   onChange: (verdict: Verdict) => void
 }) {
-  const notes = [QUESTIONS[question].hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ')
+  const notes = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ')
   return (
     <fieldset className="question" aria-describedby={notes || undefined}>
       <legend>{QUESTIONS[question].ask}</legend>
-      {QUESTIONS[question].hint && <p className="hint" id={`${name}-hint`}>{QUESTIONS[question].hint}</p>}
+      {hint && <p className="hint" id={`${name}-hint`}>{hint}</p>}
       <div className="verdicts">
         {choices.map((verdict, i) => (
           <label key={verdict} className="check">
@@ -108,7 +115,7 @@ function RatingForm({ item, who, back, onSaved }: { item: Item; who: string; bac
   return (
     <form className="rating" aria-label="Your rating" onSubmit={submit} noValidate>
       {questions.map((q, i) => (
-        <QuestionChoice key={q} question={q} name={q} value={answers[q]} firstKey={keysOn ? i * CHOICES.length + 1 : undefined}
+        <QuestionChoice key={q} question={q} hint={hintFor(q, item)} name={q} value={answers[q]} firstKey={keysOn ? i * CHOICES.length + 1 : undefined}
           error={tried && !answers[q] ? 'Choose an answer.' : undefined} onChange={(v) => setAnswers({ ...answers, [q]: v })} />
       ))}
       <Field label="Note (optional)">
@@ -165,23 +172,24 @@ function WhatOthersSaid({ item }: { item: Item }) {
   )
 }
 
-function Decision({ item, who, open }: { item: Item; who: string; open: Question[] }) {
-  const [answers, setAnswers] = useState<Answers>({})
-  const [reason, setReason] = useState('')
+/** Decides the open questions or, if `earlier` holds decisions, corrects those. */
+function Decision({ item, who, open, earlier = [], onSaved }: { item: Item; who: string; open: Question[]; earlier?: Schema<'RatingOut'>[]; onSaved?: () => void }) {
+  const [answers, setAnswers] = useState<Answers>(() => Object.fromEntries(earlier.map((f) => [f.question, f.verdict])))
+  const [reason, setReason] = useState(earlier[0]?.note ?? '')
   const [tried, setTried] = useState(false)
   const save = useSave(item, who)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setTried(true)
     if (save.isPending || !reason.trim() || open.some((q) => !answers[q])) return
-    save.mutate({ answers, note: reason.trim(), final: true })
+    save.mutate({ answers, note: reason.trim(), final: true }, { onSuccess: onSaved })
   }
   return (
     <Part title="Final decision" anchor="decision">
       <p>The reviewers disagree. The decision counts from now on, and every rating is kept.</p>
       <form className="rating" onSubmit={submit} noValidate>
         {open.map((q) => (
-          <QuestionChoice key={q} question={q} name={`final-${q}`} value={answers[q]} choices={['pass', 'fail']}
+          <QuestionChoice key={q} question={q} hint={hintFor(q, item)} name={`final-${q}`} value={answers[q]} choices={['pass', 'fail']}
             error={tried && !answers[q] ? 'Choose an answer.' : undefined} onChange={(v) => setAnswers({ ...answers, [q]: v })} />
         ))}
         <Field label="Reason" error={tried && !reason.trim() ? 'Give the reason.' : undefined}>
@@ -191,6 +199,16 @@ function Decision({ item, who, open }: { item: Item; who: string; open: Question
         <div className="actions"><button type="submit" disabled={save.isPending}>Save decision</button></div>
       </form>
     </Part>
+  )
+}
+
+function ChangeDecision({ item, who, earlier }: { item: Item; who: string; earlier: Schema<'RatingOut'>[] }) {
+  const [changing, setChanging] = useState(false)
+  return (
+    <>
+      <div className="actions"><button type="button" onClick={() => setChanging(!changing)}>{changing ? 'Keep decision' : 'Change decision'}</button></div>
+      {changing && <Decision item={item} who={who} open={earlier.map((f) => f.question)} earlier={earlier} onSaved={() => setChanging(false)} />}
+    </>
   )
 }
 
@@ -210,7 +228,7 @@ function ToRate({ item }: { item: Item }) {
         {item.tool_calls.length ? <Calls calls={item.tool_calls} made /> : <p>The app called no tools.</p>}
       </Part>
       {item.reference_context.length > 0 && (
-        <details>
+        <details open={!item.retrieved.length}>
           <summary>Documents that hold the right answer</summary>
           <Documents docs={item.reference_context} />
         </details>
@@ -252,7 +270,9 @@ export function ReviewItemPage() {
   const at = rows.findIndex((r) => r.id === item.id)
   const previous = rows[at - 1]
   const following = rows[at + 1]
-  const undecided = canWrite && item.needs_decision?.length ? item.needs_decision : null
+  const open = canWrite && !item.finished
+  const undecided = open && item.needs_decision?.length ? item.needs_decision : null
+  const decided = open && !undecided && item.final?.length ? item.final : null
   const next = () => {
     const unrated = rows.filter((r) => !r.rated && r.id !== item.id)
     const target = unrated.find((r) => r.position > item.position) ?? unrated[0]
@@ -270,9 +290,9 @@ export function ReviewItemPage() {
       {undecided && <p className="notice">The reviewers disagree about this answer. <a href="#decision">Go to the final decision</a></p>}
       <div className="rate">
         <ToRate item={item} />
-        {canWrite ? <RatingForm key={item.id} item={item} who={who} back={previous ? to(previous.id) : null} onSaved={next} /> : (
+        {open ? <RatingForm key={item.id} item={item} who={who} back={previous ? to(previous.id) : null} onSaved={next} /> : (
           <div className="rating">
-            <p>{project.archived_at ? 'This project is archived, so its answers cannot be rated.' : 'Your key can only read, so it cannot rate answers.'}</p>
+            <p>{item.finished ? 'This review is finished, so its ratings can no longer change.' : project.archived_at ? 'This project is archived, so its answers cannot be rated.' : 'Your key can only read, so it cannot rate answers.'}</p>
             <div className="actions">
               {previous && <Link className="button" to={to(previous.id)}>Back</Link>}
               {following && <Link className="button" to={to(following.id)}>Next</Link>}
@@ -282,6 +302,7 @@ export function ReviewItemPage() {
       </div>
       <WhatOthersSaid item={item} />
       {undecided && <Decision key={`final-${item.id}`} item={item} who={who} open={undecided} />}
+      {decided && <ChangeDecision key={`change-${item.id}`} item={item} who={who} earlier={decided} />}
     </>
   )
 }

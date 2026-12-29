@@ -260,11 +260,17 @@ class GateResult(Owned, Base):
 
 class ReviewSet(Owned, Base):
     __tablename__ = "review_sets"
-    __table_args__ = (UniqueConstraint("project_id", "name"),)
+    __table_args__ = (
+        UniqueConstraint("project_id", "name"),
+        _one_of("selection", "all", "failed", "disputed"),
+    )
 
     name: Mapped[str] = mapped_column(Text)
     questions: Mapped[list[str]] = mapped_column(ARRAY(Text))
     reviewers: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    selection: Mapped[str | None] = mapped_column(Text)  # empty: made before this was stored
+    # From then on ratings are closed and the judges' verdicts are shown.
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ReviewItem(Owned, Base):

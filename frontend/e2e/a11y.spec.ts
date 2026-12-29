@@ -4,10 +4,10 @@ import { ADMIN_KEY, demo, expect, haveSession, test } from './setup'
 
 const p = `/p/${demo.project_id}`
 const weak = `${p}/runs/${demo.runs.weak}`
-type Ids = { project: string; case: string; trace: string; dataset: string; config: string; policy: string; review: string; answer: string; proposal: string }
+type Ids = { project: string; case: string; trace: string; dataset: string; config: string; policy: string; review: string; finished: string; answer: string; proposal: string }
 
-/** A review with made-up ratings that disagree, and a proposed case. Made once in each test process. */
-let made: Promise<Pick<Ids, 'review' | 'answer' | 'proposal'>> | undefined
+/** Two reviews with made-up ratings that disagree, one of them finished, and a proposed case. Made once in each test process. */
+let made: Promise<Pick<Ids, 'review' | 'finished' | 'answer' | 'proposal'>> | undefined
 async function makeReviewAndProposal(page: Page, trace: string, dataset: string) {
   const headers = { 'X-Project-Id': demo.project_id, 'X-EvalForge': 'dashboard' }
   const post = async (path: string, data: object) => {
@@ -16,13 +16,19 @@ async function makeReviewAndProposal(page: Page, trace: string, dataset: string)
     return reply.json()
   }
   const reviewers = ['Test one', 'Test two']
-  const review = await post('/review-sets', { name: `Accessibility test ${Date.now()}-${process.pid}`, questions: ['correctness', 'groundedness'], reviewers, run_ids: [demo.runs.weak], limit: 3 })
-  const [first] = await (await page.request.get(`/review-sets/${review.id}/items?reviewer=Test%20one`, { headers })).json()
-  for (const [reviewer, correctness] of [['Test one', 'pass'], ['Test two', 'fail']])
-    await post(`/review-items/${first.id}/ratings`, { reviewer, answers: { correctness, groundedness: 'pass' }, note: 'Made up for this test' })
+  const makeReview = async (name: string) => {
+    const review = await post('/review-sets', { name: `${name} ${Date.now()}-${process.pid}`, questions: ['correctness', 'groundedness'], reviewers, run_ids: [demo.runs.weak], limit: 3 })
+    const [first] = await (await page.request.get(`/review-sets/${review.id}/items?reviewer=Test%20one`, { headers })).json()
+    for (const [reviewer, correctness] of [['Test one', 'pass'], ['Test two', 'fail']])
+      await post(`/review-items/${first.id}/ratings`, { reviewer, answers: { correctness, groundedness: 'pass' }, note: 'Made up for this test' })
+    return { id: review.id as string, answer: first.id as string }
+  }
+  const open = await makeReview('Accessibility test')
+  const finished = await makeReview('Finished test')
+  expect((await page.request.post(`/review-sets/${finished.id}/finish`, { headers })).status()).toBe(200)
   const { case: draft } = await (await page.request.get(`/traces/${trace}/case-draft`, { headers })).json()
   const proposal = await post('/case-proposals', { trace_id: trace, dataset_id: dataset, case: draft, note: 'Made up for this test', proposed_by: 'Test one' })
-  return { review: review.id, answer: first.id, proposal: proposal.id }
+  return { review: open.id, finished: finished.id, answer: open.answer, proposal: proposal.id }
 }
 
 async function findIds(page: Page): Promise<Ids> {
@@ -51,7 +57,9 @@ const PAGES: [name: string, heading: string | RegExp, path: (ids: Ids) => string
   ['new review', 'New review', () => `${p}/reviews/new`],
   ['review', /^Accessibility test/, (x) => `${p}/reviews/${x.review}?as=Test%20one`],
   ['rate an answer', /^Answer 1 of 3/, (x) => `${p}/reviews/${x.review}/rate/${x.answer}?as=Test%20one`],
-  ['judges and reviewers', 'Judges and reviewers', (x) => `${p}/reviews/${x.review}/agreement`],
+  ['judges still hidden', 'Judges and reviewers', (x) => `${p}/reviews/${x.review}/agreement`],
+  ['finished review', /^Finished test/, (x) => `${p}/reviews/${x.finished}?as=Test%20one`],
+  ['judges and reviewers', 'Judges and reviewers', (x) => `${p}/reviews/${x.finished}/agreement`],
   ['datasets', 'Datasets', () => `${p}/datasets`],
   ['import', 'Import cases into support', (x) => `${p}/datasets/${x.dataset}/import`],
   ['dataset version', 'support v1', () => `${p}/datasets/versions/${demo.dataset_version_id}`],

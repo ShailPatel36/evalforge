@@ -94,6 +94,7 @@ def create_review_set(
         name=name,
         questions=list(questions),
         reviewers=list(reviewers),
+        selection=which,
     )
     db.add(made)
     db.flush()
@@ -116,7 +117,8 @@ def check_reviewer(review: ReviewSet, reviewer: str) -> None:
 
 
 class Ratings:
-    """What counts for one answer: everyone's newest rating of each question, and the newest final decisions."""
+    """What counts for one answer: everyone's newest rating of each question, and the newest final decision
+    where they disagree. If they agree after all, a decision has nothing left to settle."""
 
     def __init__(self, review: ReviewSet, rows: Iterable[ReviewRating]) -> None:
         """`rows` must be in the order they were made."""
@@ -128,6 +130,7 @@ class Ratings:
                 self.final[r.question] = r
             else:
                 self.newest[r.reviewer, r.question] = r
+        self.final = {q: r for q, r in self.final.items() if self.disagree(q)}
 
     def rated_by(self, reviewer: str) -> bool:
         return all((reviewer, q) in self.newest for q in self.questions)
@@ -188,6 +191,9 @@ def add_ratings(
     check_reviewer(review, reviewer)
     if extra := [q for q in answers if q not in review.questions]:
         raise InvalidInput(f"This review does not ask about {', '.join(extra)}")
+    db.refresh(review, with_for_update={"read": True})  # it cannot be finished while this is saved
+    if review.finished_at is not None:
+        raise Conflict("This review is finished, so its ratings can no longer change")
     db.refresh(item, with_for_update=True)  # one at a time, so "newest" is never in doubt
     ratings = load_ratings(db, review, [item_id])[item_id]
     if final:
@@ -218,6 +224,22 @@ def add_ratings(
             )
         )
     db.flush()
+
+
+def finish_review(db: Session, project_id: uuid.UUID, set_id: uuid.UUID) -> ReviewSet:
+    """Closes the ratings, so that nobody can change one after seeing what the judges said."""
+    review = get_owned(db, ReviewSet, set_id, project_id)
+    require_writable(db, project_id)
+    db.refresh(review, with_for_update=True)
+    if review.finished_at is None:
+        ids = db.scalars(select(ReviewItem.id).where(ReviewItem.set_id == set_id)).all()
+        ratings = load_ratings(db, review, ids).values()
+        if not any(all(r.rated_by(who) for who in review.reviewers) for r in ratings):
+            raise InvalidInput("There is nothing to compare until every reviewer has rated the same answer")
+        review.finished_at = func.now()
+        db.flush()
+        db.refresh(review)
+    return review
 
 
 def load_overrides(db: Session, result_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[ResultOverride]]:

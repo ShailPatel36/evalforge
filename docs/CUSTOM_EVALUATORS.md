@@ -46,8 +46,10 @@ class NoPromises(Evaluator):
 - Return `scored(passed, reason, score=None, **evidence)`. Use `not_applicable(reason)` if the check has nothing to say
   about this case. If the app should have reported something and did not, return
   `EvalOutcome(status="error", score=None, rationale=...)`, so that missing data never looks like a pass.
-- If the class raises an exception, or returns something else, that case gets an evaluation error for this check. The
-  other checks and cases go on.
+- The values in `evidence` must be text, numbers, booleans, lists or dictionaries of these. A set or a date cannot be
+  stored.
+- If the class raises an exception, or returns something else or something that cannot be stored, that case gets an evaluation error for this check. The
+  other checks and cases go on. `case` and `response` are copies, so changing them has no effect elsewhere.
 
 ## Turn it on
 

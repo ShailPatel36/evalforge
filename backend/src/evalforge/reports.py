@@ -232,7 +232,11 @@ def _markdown(
             )
     if calibration:
         lines += ["## Judges checked by people", ""]
-        lines += ["People rated answers without seeing a score. This is how often each judge agreed.", ""]
+        if any(calibration.values()):
+            how = "People rated answers on a page that did not show the judge's scores."
+            lines += [f"{how} This is how often each judge agreed with them.", ""]
+        else:
+            lines += ["No finished review of all answers covers these judges.", ""]
         lines += _table(
             ["Judge", "Agreed with people", "Cohen's kappa (95% interval)", "Review"],
             [_judge_row(name, check) for name, check in calibration.items()],

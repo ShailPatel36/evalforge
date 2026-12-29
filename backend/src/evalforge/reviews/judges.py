@@ -1,4 +1,4 @@
-"""Compares judges with people, on the answers that people rated without seeing any score."""
+"""Compares judges with people, in reviews that are finished: nobody can rate after seeing these numbers."""
 
 import uuid
 from collections import Counter
@@ -56,8 +56,7 @@ class JudgeCheck(BaseModel):
 
 
 def human_verdict(ratings: Ratings, reviewers: list[str], question: str) -> str:
-    """What people say about an answer: pass or fail, or why that is not known.
-    It waits for every reviewer, so this page never tells one what another said before they have rated."""
+    """What people say about an answer: pass or fail, or why that is not known."""
     given = [ratings.newest.get((who, question)) for who in reviewers]
     if None in given:
         return "unrated"
@@ -165,7 +164,8 @@ def judge_agreement(
 def check_judges(
     db: Session, project_id: uuid.UUID, evaluator_versions: Mapping[str, str]
 ) -> dict[str, JudgeCheck | None]:
-    """For each judge among these evaluators: how it did in the newest review that can say so, or None."""
+    """For each judge among these evaluators: how it did in the newest review that can say so, or None.
+    Only a finished review of all answers can: those picked for a failed or unclear check are not typical."""
     judges = {
         v.name: v
         for name, version in evaluator_versions.items()
@@ -180,7 +180,11 @@ def check_judges(
     }
     reviews = db.scalars(
         select(ReviewSet)
-        .where(ReviewSet.project_id == project_id)
+        .where(
+            ReviewSet.project_id == project_id,
+            ReviewSet.selection == "all",
+            ReviewSet.finished_at.is_not(None),
+        )
         .order_by(ReviewSet.created_at.desc(), ReviewSet.id.desc())
     ).all()
 

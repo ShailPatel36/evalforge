@@ -240,6 +240,8 @@ class ReviewSetOut(BaseModel):
     created_at: datetime
     items: int
     progress: dict[str, int] = Field(description="Answers each reviewer has rated in full")
+    select: Select | None = Field(description="How the answers were chosen. Null if that was not stored")
+    finished_at: datetime | None = Field(description="Set once ratings are closed")
 
 
 class AgreementOut(BaseModel):
@@ -247,7 +249,10 @@ class AgreementOut(BaseModel):
     set_name: str
     items: int
     reviewers: list[str]
-    questions: list[QuestionAgreement]
+    progress: dict[str, int]
+    select: Select | None
+    finished_at: datetime | None
+    questions: list[QuestionAgreement] = Field(description="Empty until the review is finished")
 
 
 class ReviewItemRow(BaseModel):
@@ -294,6 +299,7 @@ class ReviewItemOut(BaseModel):
     own: list[RatingOut]
     others: list[RatingOut] | None = Field(description="Null until this reviewer has rated every question")
     final: list[RatingOut] | None
+    finished: bool = Field(description="Ratings are closed")
     needs_decision: list[Question] | None
 
 

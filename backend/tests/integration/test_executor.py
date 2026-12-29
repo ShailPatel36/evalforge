@@ -401,7 +401,16 @@ def test_resume_with_a_different_judge_stops_instead_of_mixing(db, project, deps
     assert run_progress(db, run.id)["succeeded"] == 4
 
 
-@pytest.mark.parametrize("bad", ["raise RuntimeError('boom')", "return 'pass'", "return None"])
+UNUSABLE = [
+    "raise RuntimeError('boom')",
+    "return 'pass'",
+    "return None",
+    "return scored(False, 'r', missing={'a', 'b'})",  # no JSON for a set
+    "import datetime; return scored(False, 'r', at=datetime.datetime.now())",
+]
+
+
+@pytest.mark.parametrize("bad", UNUSABLE)
 def test_custom_evaluator_that_breaks_is_an_error_for_that_case_only(
     db, project, deps, tmp_path, monkeypatch, bad
 ):
@@ -419,3 +428,21 @@ def test_custom_evaluator_that_breaks_is_an_error_for_that_case_only(
     assert len(results(db, run, name="breaks", status="pass")) == 9
     assert len(results(db, run, name="breaks", status="error")) == 1
     assert len(results(db, run, name="normalized_match", status="pass")) == 10
+
+
+def test_custom_evaluator_works_on_a_copy_and_may_return_odd_text(db, project, deps, tmp_path, monkeypatch):
+    (tmp_path / "meddles.py").write_text(
+        "from evalforge.evaluators.base import Evaluator, scored\n\n\n"
+        "class Meddles(Evaluator):\n    name = 'meddles'\n\n    def evaluate(self, case, response):\n"
+        "        response.output = 'changed'\n        case.expected_output = 'changed'\n"
+        "        response.tool_calls.clear()\n        return scored(True, 'a\\x00b', n=float('nan'))\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(get_settings(), "evaluator_allowlist", ["meddles:Meddles"])
+    run = make_run(db, project, config=make_config(db, project, evaluators=["meddles", "normalized_match"]))
+    execute_run(run.id, deps(App(tool_calls=[{"name": "t", "arguments": {}}])))
+    assert fresh(db, run).status == "completed"
+    assert len(results(db, run, name="normalized_match", status="pass")) == 10
+    assert {r.rationale for r in results(db, run, name="meddles", status="pass")} == {"a\ufffdb"}
+    stored = db.scalars(select(RunCase).where(RunCase.run_id == run.id)).all()
+    assert all(c.output.startswith("alpha") and len(c.response["tool_calls"]) == 1 for c in stored)

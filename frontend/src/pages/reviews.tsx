@@ -5,18 +5,12 @@ import type { Schema } from '../api/client'
 import { useApi, useGet, useGetPages, useProject } from '../api/queries'
 import { itemName, useRunList } from '../components/RunPicker'
 import { StatusLabel } from '../components/labels'
-import { EmptyState, ErrorNotice, Field, Loading, Missing, PageHeading, Part, ShowMore, TableBox, fieldError, isMissing } from '../components/ui'
+import { Dialog, EmptyState, ErrorNotice, Field, Loading, Missing, PageHeading, Part, ShowMore, TableBox, fieldError, isMissing } from '../components/ui'
 import { count, rate, when } from '../lib/format'
-import { QUESTIONS, type Question } from '../lib/names'
+import { QUESTIONS, WHICH, type Question, type Which } from '../lib/names'
 import { toNumber } from '../lib/numbers'
 import { NotAllowed } from './not-allowed'
 
-type Which = NonNullable<Schema<'ReviewSetIn'>['select']>
-const WHICH: Record<Which, string> = {
-  all: 'All answers',
-  failed: 'Answers that failed a check',
-  disputed: 'Unclear answers: an evaluation error, or a score close to the pass mark',
-}
 const MOST_RUNS = 10
 
 export function ReviewsPage() {
@@ -38,14 +32,15 @@ export function ReviewsPage() {
       {reviews.items && reviews.items.length > 0 && (
         <TableBox label="Reviews">
           <table>
-            <thead><tr><th>Review</th><th className="number">Answers</th><th>Rated</th><th>Created</th></tr></thead>
+            <thead><tr><th>Review</th><th className="number">Answers</th><th>Rated</th><th>Created</th><th>Finished</th></tr></thead>
             <tbody>
               {reviews.items.map((r) => (
                 <tr key={r.id}>
                   <th scope="row"><Link to={`${base}/${r.id}`}>{r.name}</Link></th>
                   <td className="number">{count(r.items)}</td>
-                  <td><ul className="lines">{r.reviewers.map((who) => <li key={who}>{`${who}: ${rate(r.progress[who], r.items)}`}</li>)}</ul></td>
+                  <td><Progress review={r} /></td>
                   <td>{when(r.created_at)}</td>
+                  <td>{r.finished_at ? when(r.finished_at) : 'Not yet'}</td>
                 </tr>
               ))}
             </tbody>
@@ -185,15 +180,46 @@ function Answers({ setId, who }: { setId: string; who: string }) {
   )
 }
 
+export function Progress({ review }: { review: Pick<Schema<'ReviewSetOut'>, 'reviewers' | 'progress' | 'items'> }) {
+  return <ul className="lines">{review.reviewers.map((who) => <li key={who}>{`${who}: ${rate(review.progress[who], review.items)}`}</li>)}</ul>
+}
+
+function Finish({ review, onClose }: { review: Schema<'ReviewSetOut'>; onClose: () => void }) {
+  const api = useApi()
+  const client = useQueryClient()
+  const { project } = useProject()
+  const finish = useMutation({
+    mutationFn: () => api.post('/review-sets/{set_id}/finish', { path: { set_id: review.id } }),
+    onSuccess: () => {
+      onClose()
+      for (const path of ['/review-sets', '/review-sets/{set_id}', '/review-sets/{set_id}/agreement', '/review-sets/{set_id}/items', '/review-items/{item_id}'])
+        void client.invalidateQueries({ queryKey: [project.id, path] })
+    },
+  })
+  return (
+    <Dialog title="Finish this review?" onClose={onClose}>
+      <p>No rating can be added or changed after this. The comparison with the judges then opens. Answers that a reviewer has not rated are left out of it.</p>
+      <p>Rated so far:</p>
+      <Progress review={review} />
+      {finish.isError && <ErrorNotice error={finish.error} />}
+      <div className="actions">
+        <button type="button" className="primary" disabled={finish.isPending} onClick={() => finish.mutate()}>Finish review</button>
+        <button type="button" onClick={onClose}>Cancel</button>
+      </div>
+    </Dialog>
+  )
+}
+
 export function ReviewSetPage() {
   const { setId = '' } = useParams()
   const { project, canWrite } = useProject()
   const [search] = useSearchParams()
+  const [finishing, setFinishing] = useState(false)
   const review = useGet('/review-sets/{set_id}', { path: { set_id: setId } })
   if (isMissing(review.error)) return <Missing what="Review" />
   if (review.error) return <ErrorNotice error={review.error} onRetry={() => review.refetch()} />
   if (!review.data) return <Loading what="the review" />
-  const { name, items, reviewers, progress, questions } = review.data
+  const { name, items, reviewers, progress, questions, select, finished_at } = review.data
   const base = `/p/${project.id}/reviews`
   const who = search.get('as')
   return (
@@ -215,7 +241,7 @@ export function ReviewSetPage() {
                     <td className="number">{rate(rated, items)}</td>
                     <td>
                       <div className="actions">
-                        {canWrite && rated < items && <Link to={`${base}/${setId}/rate${as}`}>{`${rated ? 'Continue' : 'Start'} as ${r}`}</Link>}
+                        {canWrite && !finished_at && rated < items && <Link to={`${base}/${setId}/rate${as}`}>{`${rated ? 'Continue' : 'Start'} as ${r}`}</Link>}
                         <Link to={as}>{`List answers for ${r}`}</Link>
                       </div>
                     </td>
@@ -225,9 +251,14 @@ export function ReviewSetPage() {
             </tbody>
           </table>
         </TableBox>
+        {finished_at
+          ? <p>{`This review was finished on ${when(finished_at)}. Its ratings can no longer change.`}</p>
+          : canWrite && <div className="actions"><button type="button" onClick={() => setFinishing(true)}>Finish review</button></div>}
         <p><Link to={`${base}/${setId}/agreement`}>Compare the judges with the reviewers</Link></p>
+        <p className="quiet">{`Which answers: ${select ? WHICH[select] : 'not stored for this review'}`}</p>
         <p className="quiet">{`Each answer is rated on: ${questions.map((q) => QUESTIONS[q].ask).join(' ')}`}</p>
       </Part>
+      {finishing && <Finish review={review.data} onClose={() => setFinishing(false)} />}
       {who && <Answers key={who} setId={setId} who={who} />}
     </>
   )

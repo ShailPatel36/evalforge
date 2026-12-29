@@ -1,5 +1,6 @@
 """Runs every case of one run. Progress is committed case by case, so a restarted worker carries on."""
 
+import json
 import threading
 import time
 import uuid
@@ -27,6 +28,7 @@ from evalforge.adapters.base import (
     invoke_with_retry,
 )
 from evalforge.adapters.registry import AdapterSpec, MockSpec, PythonSpec, RestSpec
+from evalforge.datasets.importer import CaseIn
 from evalforge.datasets.service import to_case_in
 from evalforge.errors import EvalForgeError, InfraError, InvalidInput
 from evalforge.evaluators.base import GRADING_KEYS, EvalOutcome, Evaluator, EvaluatorSpec
@@ -322,9 +324,7 @@ class _RunJob:
             )
             for version_id, evaluator in self.suite:
                 try:
-                    outcome = evaluator.evaluate(case, response)
-                    if not isinstance(outcome, EvalOutcome):  # custom code can return anything
-                        raise TypeError(f"{evaluator.name} returned {outcome!r:.100}, not an EvalOutcome")
+                    outcome = _evaluate(evaluator, case, response)
                 except QuotaExhausted as exc:
                     self.stop.set("quota_exhausted", str(exc))
                     return
@@ -406,6 +406,19 @@ def _cost_is_unknown(evaluator: Evaluator, outcome: EvalOutcome) -> bool:
     return (
         isinstance(evaluator, Judge) and outcome.status != "not_applicable" and outcome.judge_cost_usd is None
     )
+
+
+def _evaluate(evaluator: Evaluator, case: CaseIn, response: AdapterResponse) -> EvalOutcome:
+    """The result of one check, in a form that can be stored. Custom code gets copies, because it could change
+    what later checks see, and it can return anything."""
+    if evaluator.source_hash:
+        case, response = case.model_copy(deep=True), response.model_copy(deep=True)
+    outcome = evaluator.evaluate(case, response)
+    if not isinstance(outcome, EvalOutcome):
+        raise TypeError(f"{evaluator.name} returned {outcome!r:.100}, not an EvalOutcome")
+    evidence = storable(outcome.evidence)
+    json.dumps(evidence)  # raises here, for this check alone, and not later for the whole run
+    return outcome.model_copy(update={"evidence": evidence, "rationale": storable(outcome.rationale)})
 
 
 def _trace(

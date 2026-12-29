@@ -47,7 +47,8 @@ Everything the command line does can be done and understood in the browser:
 - **Why it failed:** each failed case is traced to a cause, such as the right document not found, a claim without
   support, or wrong tool use, with the step where an agent went wrong.
 - **Reviews:** people rate answers without knowing which version wrote them. The dashboard then shows how often each
-  judge agrees with them, and says so when there are too few ratings to tell. A person can also override a result with
+  judge agrees with them, and says so when there are too few ratings to tell. The judges stay hidden until the
+  review is finished and its ratings are closed. A person can also override a result with
   a reason; the original stays and the gate keeps using it.
 - **From a failure to a test:** propose a failed case or a trace as a new test case. It enters a draft dataset only when
   somebody approves it, and the case links back to its trace.
@@ -86,7 +87,7 @@ evalforge gate --candidate $RUN --baseline $BASELINE --policy policy.json --repo
   numeric tolerance, citations.
 - **Search:** were the right documents found, and how high was the first of them.
 - **Agents:** task done, allowed path, valid arguments, step limits and repeated calls, recovery from failed calls.
-- **Your own:** a Python function you add and trust. See [docs/CUSTOM_EVALUATORS.md](docs/CUSTOM_EVALUATORS.md).
+- **Your own:** a Python class you add and trust. See [docs/CUSTOM_EVALUATORS.md](docs/CUSTOM_EVALUATORS.md).
 - **Model as judge:** correctness, groundedness, relevance and policy, from versioned rubrics. A reply that cannot
   be read is an evaluation error, never a zero.
 - **Pass rate** = passed / (passed + failed). **Coverage** = scored / applicable. App failures and evaluation errors
@@ -109,7 +110,7 @@ reached and keeps what it has. Google may use free-tier content to improve its p
 - Keys are stored hashed and work in one project. Another project's data looks like it does not exist.
 - Secrets, emails, phone numbers and card numbers are removed before traces are saved. This is pattern matching: it
   catches common shapes, not everything. Dataset text is stored as you upload it, except cases proposed from a trace,
-  which are cleaned again.
+  which are cleaned again and refused if they hold a password or a key.
 - Reviewer names are typed, not proven: anyone with a write key can rate under any name.
 - REST adapters call only allowed hosts and do not follow redirects. Python adapters load only listed functions, and
   run inside the worker, so list only code you trust.

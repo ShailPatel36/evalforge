@@ -355,10 +355,18 @@ def test_every_answered_case_has_a_hash_of_what_is_stored(client, db, review):  
 # --- the judge against people
 
 
+def comparison(client, set_id):  # noqa: F811
+    return ok(client.get(f"/review-sets/{set_id}/agreement"))
+
+
+def finish(client, set_id):  # noqa: F811
+    return client.post(f"/review-sets/{set_id}/finish")
+
+
 def agree(client, set_id):  # noqa: F811
-    """The judges of each question, by question."""
-    body = ok(client.get(f"/review-sets/{set_id}/agreement"))
-    return {q["question"]: q["judges"] for q in body["questions"]}
+    """Finishes the review, and gives the judges of each question, by question."""
+    ok(finish(client, set_id))
+    return {q["question"]: q["judges"] for q in comparison(client, set_id)["questions"]}
 
 
 COUNTS = ("n", "unrated", "undecided", "unsure", "judge_error", "not_judged")
@@ -372,47 +380,98 @@ def answer_of(client, item_id):  # noqa: F811
     return item(client, item_id)["output"]
 
 
-def test_agreement_before_any_rating_is_not_done(client, review):  # noqa: F811
-    judges = agree(client, review.set)
-    [judge] = judges["correctness"]
-    assert (judge["status"], judge["n"], judge["rate"], judge["kappa"]) == ("not_done", 0, None, None)
-    assert counts(judge) == {"unrated": 6} and judge["differences"] == []
-    assert (judge["judge_model"], judge["simulated"]) == ("mock", True)
-    assert judges["groundedness"] == []  # no judge of these runs answers that question
+def rate_all(client, item_ids, verdict="pass", who="AB"):  # noqa: F811
+    for item_id in item_ids:
+        for reviewer in who:
+            ok(rate(client, item_id, reviewer, correctness=verdict), 201)
+
+
+def test_the_judges_stay_hidden_until_the_review_is_finished(client, review):  # noqa: F811
+    rate_all(client, review.items[:2])
+    before = comparison(client, review.set)
+    assert (before["finished_at"], before["questions"]) == (None, [])
+    assert before["progress"] == {"A": 2, "B": 2} and before["items"] == 6
+    ok(finish(client, review.set))
+    after = comparison(client, review.set)
+    assert after["finished_at"] and after["questions"][0]["judges"][0]["n"] == 2
+
+
+def test_a_finished_review_takes_no_more_ratings(client, review):  # noqa: F811
+    first = review.items[0]
+    ok(rate(client, first, "A", correctness="pass"), 201)
+    ok(rate(client, first, "B", correctness="fail"), 201)
+    assert not item(client, first)["finished"]
+    [judge] = agree(client, review.set)["correctness"]
+    for r in (
+        rate(client, first, "A", correctness="fail"),
+        rate(client, first, "A", correctness="fail", groundedness=None, note="Late", final=True),
+        rate(client, review.items[1], "A"),
+    ):
+        assert r.status_code == 409 and "finished" in r.json()["error"]["message"]
+    assert agree(client, review.set)["correctness"] == [judge]  # finishing twice changes nothing
+    shown = item(client, first)
+    assert shown["finished"] and shown["needs_decision"] == []
+
+
+def test_a_review_without_a_complete_answer_cannot_be_finished(client, review):  # noqa: F811
+    assert finish(client, review.set).status_code == 422
+    ok(rate(client, review.item, "A"), 201)
+    refused = finish(client, review.set)
+    assert refused.status_code == 422 and "every reviewer" in refused.json()["error"]["message"]
+    assert comparison(client, review.set)["finished_at"] is None
 
 
 def test_agreement_counts_and_links_the_differences(client, review):  # noqa: F811
-    for item_id in review.items:
-        verdict = "fail" if answer_of(client, item_id) == "wrong" else "pass"
-        for who in "AB":
-            ok(rate(client, item_id, who, correctness=verdict), 201)
-    [judge] = agree(client, review.set)["correctness"]
-    assert (judge["status"], judge["n"], judge["agree"], judge["differences"]) == ("done", 6, 6, [])
+    wrong = [i for i in review.items if answer_of(client, i) == "wrong"]
+    right = [i for i in review.items if i not in wrong]
+    rate_all(client, wrong, "fail")
+    rate_all(client, right)
+    rate_all(client, right[:1], "fail")  # both change their mind, and the judge sees it differently
+    judges = agree(client, review.set)
+    [judge] = judges["correctness"]
+    assert (judge["judge_model"], judge["simulated"], judge["status"]) == ("mock", True, "done")
     assert judge["note"] == "Too few rated answers" and judge["kappa"] is None
-    # Now both people see one right answer as wrong, and the judge does not.
-    right = next(i for i in review.items if answer_of(client, i) != "wrong")
-    for who in "AB":
-        ok(rate(client, right, who, correctness="fail"), 201)
-    [judge] = agree(client, review.set)["correctness"]
+    assert judges["groundedness"] == []  # no judge of these runs answers that question
     [found] = judge["differences"]
-    assert (judge["agree"], judge["only_judge_passes"], found["item_id"]) == (5, 1, right)
+    assert (judge["n"], judge["agree"], judge["only_judge_passes"]) == (6, 5, 1)
+    assert found["item_id"] == right[0]
     assert (found["judge"], found["person"], found["run_id"]) == ("pass", "fail", review.run_ids[0])
     case = ok(client.get(f"/run-cases/{found['run_case_id']}"))
     assert case["run_id"] == review.run_ids[0] and case["case"]["input"] == found["input"]
 
 
-def test_disagreement_without_a_decision_is_left_out_and_counted(client, review):  # noqa: F811
+@pytest.mark.parametrize("decided", [False, True])
+def test_disagreement_without_a_decision_is_left_out_and_counted(client, review, decided):  # noqa: F811
     first, second, third = review.items[:3]
-    ok(rate(client, first, "A"), 201)  # B has not rated it, so it must not show what A said
+    ok(rate(client, first, "A"), 201)
     ok(rate(client, second, "A", correctness="pass"), 201)
     ok(rate(client, second, "B", correctness="fail"), 201)
-    for who in "AB":
-        ok(rate(client, third, who, correctness="unsure"), 201)
+    rate_all(client, [third], "unsure")
+    if decided:
+        ok(rate(client, second, "A", correctness="fail", groundedness=None, note="Late", final=True), 201)
     [judge] = agree(client, review.set)["correctness"]
-    assert counts(judge) == {"unrated": 4, "undecided": 1, "unsure": 1}
-    ok(rate(client, second, "A", correctness="fail", groundedness=None, note="Late", final=True), 201)
+    assert counts(judge) == {"n" if decided else "undecided": 1, "unrated": 4, "unsure": 1}
+
+
+def test_a_decision_counts_only_while_the_reviewers_disagree(client, review):  # noqa: F811
+    def decide(verdict):
+        return rate(client, review.item, "A", verdict, None, note="The policy page", final=True)
+
+    ok(rate(client, review.item, "A", "pass"), 201)
+    ok(rate(client, review.item, "B", "fail"), 201)
+    ok(decide("fail"), 201)
+    changed = ok(decide("pass"), 201)  # a slip can be corrected
+    assert [f["verdict"] for f in changed["final"]] == ["pass"]
+    now = ok(rate(client, review.item, "A", "fail"), 201)  # now both say no
+    assert now["final"] == [] and now["needs_decision"] == []
     [judge] = agree(client, review.set)["correctness"]
-    assert counts(judge) == {"n": 1, "unrated": 4, "unsure": 1}
+    assert judge["both_pass"] + judge["only_person_passes"] == 0 and judge["n"] == 1
+
+
+def test_a_review_says_how_its_answers_were_chosen(client, review):  # noqa: F811
+    assert ok(client.get(f"/review-sets/{review.set}"))["select"] == "all"
+    failed = ok(new_set(client, review.run_ids, select="failed"), 201)
+    assert failed["select"] == "failed" and comparison(client, failed["id"])["select"] == "failed"
 
 
 def test_two_judges_are_compared_with_the_same_ratings(client):  # noqa: F811
@@ -447,12 +506,21 @@ def test_an_answer_the_judge_could_not_score_is_not_a_disagreement(client):  # n
     assert judges["correctness"] == []
 
 
-def test_a_report_shows_the_check_of_its_judge(client, review):  # noqa: F811
-    def report():
-        return client.get(f"/runs/{review.run_ids[1]}/export", params={"format": "markdown"}).text
+def test_a_report_uses_only_finished_reviews_of_all_answers(client, review):  # noqa: F811
+    def row():
+        report = client.get(f"/runs/{review.run_ids[1]}/export", params={"format": "markdown"}).text
+        section = report.split("## Judges checked by people")[1].split("\n## ")[0]
+        return next(line for line in section.splitlines() if line.startswith("| judge_correctness"))
 
-    assert "| judge_correctness | not done | not done |" in report()
-    for item_id in review.items:
-        for who in "AB":
-            ok(rate(client, item_id, who), 201)
-    assert "| judge_correctness | 3 of 6 answers | unavailable. Too few rated answers |" in report()
+    rate_all(client, review.items)
+    assert "| judge_correctness | not done | not done |" in row()  # not finished yet
+    ok(finish(client, review.set))
+    full = row()
+    assert "| judge_correctness | 3 of 6 answers | unavailable. Too few rated answers |" in full
+    # Answers that failed a check say little about the judge in general, so they must not replace it.
+    failed = ok(new_set(client, review.run_ids, select="failed"), 201)["id"]
+    rate_all(client, [i["id"] for i in items(client, failed)])
+    ok(finish(client, failed))
+    # Nor may a newer review that is still going on.
+    rate_all(client, [items(client, ok(new_set(client, review.run_ids), 201)["id"])[0]["id"]])
+    assert row() == full

@@ -29,6 +29,7 @@ from evalforge.reviews.service import (
     add_ratings,
     check_reviewer,
     create_review_set,
+    finish_review,
     load_ratings,
     progress,
 )
@@ -48,6 +49,8 @@ def _sets_out(db: Session, rows: list[ReviewSet]) -> list[ReviewSetOut]:
             created_at=s.created_at,
             items=counts[s.id][0],
             progress=counts[s.id][1],
+            select=s.selection,
+            finished_at=s.finished_at,
         )
         for s in rows
     ]
@@ -77,15 +80,26 @@ def detail(set_id: uuid.UUID, db: Db, project_id: Reader) -> ReviewSetOut:
 
 @router.get("/review-sets/{set_id}/agreement")
 def agreement(set_id: uuid.UUID, db: Db, project_id: Reader) -> AgreementOut:
-    """How often each judge agrees with the reviewers. Only answers that every reviewer has rated are used."""
+    """How often each judge agrees with the reviewers. Only answers that every reviewer has rated are used.
+    It says nothing about the judges until the review is finished, so that no rating can follow a judge."""
     review = get_owned(db, ReviewSet, set_id, project_id)
+    total, done = progress(db, [review])[review.id]
     return AgreementOut(
         set_id=review.id,
         set_name=review.name,
-        items=progress(db, [review])[review.id][0],
+        items=total,
         reviewers=review.reviewers,
-        questions=judge_agreement(db, review),
+        progress=done,
+        select=review.selection,
+        finished_at=review.finished_at,
+        questions=judge_agreement(db, review) if review.finished_at else [],
     )
+
+
+@router.post("/review-sets/{set_id}/finish")
+def finish(set_id: uuid.UUID, db: Db, project_id: Writer) -> ReviewSetOut:
+    """Closes the ratings for good and opens the comparison with the judges."""
+    return _sets_out(db, [finish_review(db, project_id, set_id)])[0]
 
 
 @router.get("/review-sets/{set_id}/items")
@@ -107,7 +121,7 @@ def items(set_id: uuid.UUID, db: Db, project_id: Reader, reviewer: Reviewer) -> 
             position=r.position,
             input=r.input,
             rated=(rated := ratings[r.id].rated_by(reviewer)),
-            needs_decision=ratings[r.id].needs_decision() if rated else None,
+            needs_decision=([] if review.finished_at else ratings[r.id].needs_decision()) if rated else None,
         )
         for r in rows
     ]
@@ -143,7 +157,8 @@ def item(item_id: uuid.UUID, db: Db, project_id: Reader, reviewer: Reviewer) -> 
         if rated
         else None,
         final=[RatingOut.model_validate(r) for r in ratings.final.values()] if rated else None,
-        needs_decision=ratings.needs_decision() if rated else None,
+        needs_decision=([] if review.finished_at else ratings.needs_decision()) if rated else None,
+        finished=review.finished_at is not None,
     )
 
 
