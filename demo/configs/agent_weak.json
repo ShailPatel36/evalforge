@@ -1,0 +1,83 @@
+{
+  "name": "support-agent",
+  "model": "mock",
+  "prompt_version": "v2",
+  "prompt_text": "Use the tools. Check before you act. Say so when something fails.",
+  "tools": [
+    "lookup_order",
+    "check_refund_eligibility",
+    "create_ticket"
+  ],
+  "evaluators": [
+    {
+      "name": "task_success"
+    },
+    {
+      "name": "tool_path"
+    },
+    {
+      "name": "tool_schema",
+      "params": {
+        "tools": {
+          "lookup_order": {
+            "type": "object",
+            "required": [
+              "order_id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "pattern": "^ORD-\\d{4}$"
+              }
+            }
+          },
+          "check_refund_eligibility": {
+            "type": "object",
+            "required": [
+              "order_id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "pattern": "^ORD-\\d{4}$"
+              }
+            }
+          },
+          "create_ticket": {
+            "type": "object",
+            "required": [
+              "topic"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "topic": {
+                "type": "string",
+                "minLength": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "step_budget"
+    },
+    {
+      "name": "error_recovery",
+      "params": {
+        "tell_user_terms": [
+          "try again later"
+        ]
+      }
+    },
+    {
+      "name": "judge_correctness"
+    }
+  ],
+  "adapter": {
+    "type": "python",
+    "target": "demo.support_assistant.agent:answer_agent_weak"
+  }
+}

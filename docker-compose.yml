@@ -14,7 +14,8 @@ x-backend: &backend
     EVALFORGE_REST_ALLOWED_HOSTS: "${EVALFORGE_REST_ALLOWED_HOSTS:-[]}"
     EVALFORGE_CALLABLE_ALLOWLIST: >-
       ["demo.support_assistant.app:answer_good", "demo.support_assistant.app:answer_weak",
-      "demo.support_assistant.app:answer_fixed"]
+      "demo.support_assistant.app:answer_fixed", "demo.support_assistant.agent:answer_agent_good",
+      "demo.support_assistant.agent:answer_agent_weak"]
 
 services:
   migrate:

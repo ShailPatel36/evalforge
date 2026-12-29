@@ -125,6 +125,7 @@ export COMPOSE_FILE=docker-compose.yml:docker-compose.e2e.yml COMPOSE_PATH_SEPAR
 export EVALFORGE_API_URL=http://127.0.0.1:8021 EVALFORGE_ADMIN_KEY=local-dev-admin-key
 docker compose up -d --build --wait api worker
 python demo/run_demo.py --ids reports/demo-ids.json
+python demo/run_agent_demo.py --ids reports/demo-ids.json
 (cd frontend && npx playwright install chromium && npm run e2e)
 docker compose down -v
 ```

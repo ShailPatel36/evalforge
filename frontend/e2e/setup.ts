@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { test as base, expect, type Page } from '@playwright/test'
 
-/** Written by `python demo/run_demo.py --ids`. */
-interface Demo { project_id: string; key: string; dataset_version_id: string; runs: { good: string; weak: string; fixed: string } }
+/** Written by `python demo/run_demo.py --ids`, then `python demo/run_agent_demo.py --ids`. */
+interface Demo { project_id: string; key: string; dataset_version_id: string; runs: { good: string; weak: string; fixed: string }; agent: { dataset_version_id: string; runs: { good: string; weak: string } } }
 export const demo = JSON.parse(readFileSync(process.env.EVALFORGE_DEMO_IDS ?? '../reports/demo-ids.json', 'utf8')) as Demo
 export const ADMIN_KEY = process.env.EVALFORGE_ADMIN_KEY ?? 'local-dev-admin-key'
 
