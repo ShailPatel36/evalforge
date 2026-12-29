@@ -23,6 +23,15 @@
     },
     {
       "name": "forbidden_tools"
+    },
+    {
+      "name": "retrieval_recall",
+      "params": {
+        "k": 3
+      }
+    },
+    {
+      "name": "retrieval_rank"
     }
   ],
   "retrieval": {

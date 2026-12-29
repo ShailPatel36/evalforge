@@ -6,7 +6,7 @@ import { useApi, useProject } from '../api/queries'
 import { CASE_FILTERS, finished, isActive, provenance, readFilters, useRun, useRunCases, type CaseFilters, type Run } from '../api/runs'
 import { RunStatus, SimulatedLabel, StatusLabel, statusText, type Status } from '../components/labels'
 import { Dialog, EmptyState, ErrorNotice, Facts, Field, Loading, Missing, PageHeading, ShowMore, TableBox, isMissing } from '../components/ui'
-import { count, ms, percent, rate, tokens, usd, when } from '../lib/format'
+import { count, ms, percent, rate, score, tokens, usd, when } from '../lib/format'
 import { ExportMenu } from './export-menu'
 import { GatePanel, useDecisions } from './gate-panel'
 import { errorKind, evaluatorName, stopReason } from '../lib/names'
@@ -111,7 +111,7 @@ function Evaluators({ summary }: { summary: Run['summary'] }) {
         <thead>
           <tr>
             <th>Evaluator</th><th><span className="unseen">Share of cases</span></th><th className="number">Passed</th>
-            <th className="number">Pass rate</th><th className="number">Failed</th><th className="number">Evaluation errors</th>
+            <th className="number">Pass rate</th><th className="number">Mean score</th><th className="number">Failed</th><th className="number">Evaluation errors</th>
             <th className="number">Not scored</th><th className="number">Not applicable</th><th className="number">Coverage</th>
           </tr>
         </thead>
@@ -122,6 +122,7 @@ function Evaluators({ summary }: { summary: Run['summary'] }) {
               <td className="bar-cell"><OutcomeBar metric={m} /></td>
               <td className="number">{rate(m.passed, m.passed + m.failed)}</td>
               <td className="number">{percent(m.pass_rate)}</td>
+              <td className="number">{score(m.mean_score)}</td>
               <td className="number">
                 {m.failed ? (
                   <Link to={`?evaluator=${name}&result=fail`} preventScrollReset onClick={toCases} aria-label={`${m.failed} failed ${evaluatorName(name)} cases`}>{count(m.failed)}</Link>

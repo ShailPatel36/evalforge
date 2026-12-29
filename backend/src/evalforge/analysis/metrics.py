@@ -62,7 +62,8 @@ class RunView(BaseModel):
 
 class EvaluatorMetric(BaseModel):
     """applicable = cases - not_applicable. pass_rate = passed / (passed + failed).
-    coverage = (passed + failed) / applicable. error_rate = errors / applicable."""
+    coverage = (passed + failed) / applicable. error_rate = errors / applicable.
+    mean_score covers passed and failed cases."""
 
     passed: int
     failed: int
@@ -70,6 +71,7 @@ class EvaluatorMetric(BaseModel):
     missing: int  # no result at all: the app failed, or the case was never run
     not_applicable: int
     pass_rate: float | None
+    mean_score: float | None
     coverage: float | None
     error_rate: float | None
 
@@ -112,6 +114,8 @@ def _metric(cases: Sequence[CaseView], name: str) -> EvaluatorMetric:
     counts = Counter(c.results[name].status if name in c.results else "missing" for c in cases)
     scored = counts["pass"] + counts["fail"]
     applicable = len(cases) - counts["not_applicable"]
+    results = [c.results[name] for c in cases if name in c.results]
+    scores = [r.score for r in results if r.status in ("pass", "fail") and r.score is not None]
     return EvaluatorMetric(
         passed=counts["pass"],
         failed=counts["fail"],
@@ -119,6 +123,7 @@ def _metric(cases: Sequence[CaseView], name: str) -> EvaluatorMetric:
         missing=counts["missing"],
         not_applicable=counts["not_applicable"],
         pass_rate=counts["pass"] / scored if scored else None,
+        mean_score=sum(scores) / len(scores) if scores else None,
         coverage=scored / applicable if applicable else None,
         error_rate=counts["error"] / applicable if applicable else None,
     )

@@ -3,6 +3,7 @@ const NAMES: Record<string, string> = {
   judge_groundedness: 'Groundedness',
   judge_relevance: 'Relevance',
   judge_policy: 'Policy',
+  judge_context_relevance: 'Context relevance',
   regex: 'Regular expression',
   json_schema: 'JSON schema',
 }

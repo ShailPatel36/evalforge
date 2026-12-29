@@ -185,3 +185,18 @@ def test_groundedness_of_an_empty_answer_fails_even_without_evidence():
     llm = ScriptedLLM(GOOD)
     out = judge("judge_groundedness", llm).evaluate(CASE, answer(None))
     assert out.status == "fail" and llm.calls == 0
+
+
+def test_context_relevance_judges_the_documents_not_the_answer(mock_llm):
+    ev = judge("judge_context_relevance", mock_llm)
+    assert ev.evaluate(CASE, answer("", "Refunds take long, up to a week")).status == "pass"
+    assert ev.evaluate(CASE, answer("Refunds take five days", "We sell shoes")).status == "fail"
+
+
+def test_context_relevance_without_any_document():
+    llm = ScriptedLLM(GOOD)
+    ev = judge("judge_context_relevance", llm)
+    nothing = AdapterResponse(output="x", retrieved=[])
+    assert (ev.evaluate(CASE, nothing).status, ev.evaluate(CASE, nothing).score) == ("fail", 0)
+    assert ev.evaluate(CASE, AdapterResponse(output="x")).status == "error"
+    assert llm.calls == 0

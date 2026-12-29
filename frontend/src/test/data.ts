@@ -26,6 +26,7 @@ export const metric = (passed: number, failed: number, more: Partial<Schema<'Eva
     passed,
     failed,
     pass_rate: scored ? passed / scored : null,
+    mean_score: more.mean_score ?? (scored ? passed / scored : null),
     coverage: applicable ? scored / applicable : null,
     error_rate: applicable ? m.errors / applicable : null,
   } satisfies Schema<'EvaluatorMetric'>
@@ -217,6 +218,8 @@ export const gateResult = (more: Partial<Schema<'GateOut'>> = {}): Schema<'GateO
 
 export const EVALUATORS: Schema<'EvaluatorInfo'>[] = [
   { name: 'regex', kind: 'rule', description: 'The answer must match a regular expression.', params_schema: { type: 'object', additionalProperties: false, required: ['pattern'], properties: { pattern: { type: 'string', title: 'Pattern' } } } },
+  { name: 'retrieval_recall', kind: 'rule', description: 'The search must find the right documents.', params_schema: { type: 'object', additionalProperties: false, properties: { k: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }], default: null, title: 'Top K', description: 'How many documents count. All of them if left empty.' } } } },
+  { name: 'citation_validity', kind: 'rule', description: 'Every source must be one the app found.', params_schema: { type: 'object', additionalProperties: false, properties: { required: { type: 'boolean', title: 'Required', default: false, description: 'Yes: an answer that names no source fails.' } } } },
   { name: 'numeric_tolerance', kind: 'rule', description: 'Every number must appear.', params_schema: { type: 'object', additionalProperties: false, properties: { tolerance: { type: 'number', title: 'Tolerance', default: 0, minimum: 0 } } } },
   { name: 'required_terms', kind: 'rule', description: 'The answer must contain every term.', params_schema: { type: 'object', additionalProperties: false, properties: { terms: { type: 'array', items: { type: 'string' }, title: 'Terms', default: [] } } } },
   { name: 'json_schema', kind: 'rule', description: 'The answer must be JSON that fits a schema.', params_schema: { type: 'object', additionalProperties: false, required: ['schema'], properties: { schema: { type: 'object', title: 'Schema', additionalProperties: true } } } },

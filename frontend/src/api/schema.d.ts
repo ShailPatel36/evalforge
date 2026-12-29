@@ -800,6 +800,7 @@ export interface components {
          * EvaluatorMetric
          * @description applicable = cases - not_applicable. pass_rate = passed / (passed + failed).
          *     coverage = (passed + failed) / applicable. error_rate = errors / applicable.
+         *     mean_score covers passed and failed cases.
          */
         EvaluatorMetric: {
             /** Coverage */
@@ -810,6 +811,8 @@ export interface components {
             errors: number;
             /** Failed */
             failed: number;
+            /** Mean Score */
+            mean_score: number | null;
             /** Missing */
             missing: number;
             /** Not Applicable */

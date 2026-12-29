@@ -76,6 +76,18 @@ test('app failures and evaluation errors have separate counts', async () => {
   expect(cells[headings.indexOf('Not scored')]).toBe('3')
 })
 
+test('the mean score is shown for scored cases, and is missing when nothing was scored', async () => {
+  setup(run({}, { evaluators: {
+    retrieval_rank: metric(27, 46, { mean_score: 0.3264, not_applicable: 27 }),
+    judge_context_relevance: metric(0, 0, { errors: 100 }),
+  } }))
+  open('/p/p1/runs/r1')
+  await screen.findByRole('row', { name: /^Retrieval rank/ })
+  const at = screen.getAllByRole('columnheader').map((h) => h.textContent).indexOf('Mean score')
+  expect(row('^Retrieval rank').children[at]).toHaveTextContent('0.33')
+  expect(row('^Context relevance').children[at]).toHaveTextContent('Not available')
+})
+
 test('a filter with no match keeps the totals', async () => {
   const api = setup(run(), cases([], 0))
   const { user, at } = open('/p/p1/runs/r1?tag=critical')

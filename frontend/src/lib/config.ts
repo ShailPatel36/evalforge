@@ -7,20 +7,26 @@ export type Config = Schema<'ConfigIn'>
 export type EvaluatorInfo = Schema<'EvaluatorInfo'>
 
 /** One setting of an evaluator, read from the JSON Schema the API sends. */
-interface Setting { type?: string; title?: string; default?: unknown; minimum?: number; maximum?: number }
+interface Setting { type?: string; title?: string; description?: string; default?: unknown; minimum?: number; maximum?: number; anyOf?: Setting[] }
+/** A setting that may be left empty comes as "a number, or null". */
 const settingsOf = (info: EvaluatorInfo) => Object.entries((info.params_schema.properties ?? {}) as Record<string, Setting>)
+  .map(([key, setting]) => [key, { ...setting.anyOf?.find((s) => s.type !== 'null'), ...setting }] as const)
 
-export interface SettingField { key: string; label: string; kind: 'text' | 'number' | 'lines' | 'json'; hint?: string; required: boolean; setting: Setting }
+export interface SettingField { key: string; label: string; kind: 'text' | 'number' | 'lines' | 'json' | 'choice'; hint?: string; required: boolean; setting: Setting }
 export function settingFields(info: EvaluatorInfo): SettingField[] {
   const required = (info.params_schema.required ?? []) as string[]
   return settingsOf(info).map(([key, setting]) => {
-    const kind = setting.type === 'number' || setting.type === 'integer' ? 'number' : setting.type === 'array' ? 'lines' : setting.type === 'object' ? 'json' : 'text'
+    const kind = setting.type === 'number' || setting.type === 'integer' ? 'number' : setting.type === 'array' ? 'lines' : setting.type === 'object' ? 'json' : setting.type === 'boolean' ? 'choice' : 'text'
     const title = setting.title ?? key
     return {
       key,
       label: title.charAt(0) + title.slice(1).toLowerCase(),
       kind,
-      hint: kind === 'lines' ? 'One on each line. Those named in a case are added.' : kind === 'number' && setting.default !== undefined ? `${setting.default} if left empty.` : undefined,
+      hint: [
+        setting.description,
+        kind === 'lines' && 'One on each line. Those named in a case are added.',
+        kind === 'number' && setting.default != null && `${setting.default} if left empty.`,
+      ].filter(Boolean).join(' ') || undefined,
       required: required.includes(key),
       setting,
     }
@@ -28,7 +34,7 @@ export function settingFields(info: EvaluatorInfo): SettingField[] {
 }
 
 export const settingText = (field: SettingField, value: unknown) =>
-  value === undefined ? '' : field.kind === 'lines' ? (value as unknown[]).join('\n') : field.kind === 'json' ? JSON.stringify(value, null, 2) : String(value)
+  value == null ? '' : field.kind === 'lines' ? (value as unknown[]).join('\n') : field.kind === 'json' ? JSON.stringify(value, null, 2) : String(value)
 
 /** What a typed setting means. An empty one is left out, so the API's own default stays in force. */
 export function readSetting({ kind, required, setting }: SettingField, text: string): { value?: unknown; error?: string } {
@@ -36,10 +42,12 @@ export function readSetting({ kind, required, setting }: SettingField, text: str
   if (kind === 'json') return parseJson(text, 'object')
   if (kind === 'lines') return { value: text.split('\n').map((x) => x.trim()).filter(Boolean) }
   if (kind === 'text') return { value: text }
+  if (kind === 'choice') return { value: text === 'true' }
   const value = toNumber(text)
   const { minimum, maximum } = setting
-  if (value >= (minimum ?? -Infinity) && value <= (maximum ?? Infinity)) return { value }
-  return { error: maximum !== undefined ? `Enter a number from ${minimum ?? 0} to ${maximum}.` : minimum !== undefined ? `Enter a number of at least ${minimum}.` : 'Enter a number.' }
+  const whole = setting.type === 'integer' ? 'whole number' : 'number'
+  if ((setting.type !== 'integer' || Number.isInteger(value)) && value >= (minimum ?? -Infinity) && value <= (maximum ?? Infinity)) return { value }
+  return { error: maximum !== undefined ? `Enter a ${whole} from ${minimum ?? 0} to ${maximum}.` : minimum !== undefined ? `Enter a ${whole} of at least ${minimum}.` : `Enter a ${whole}.` }
 }
 
 export function adapterText(adapter: Config['adapter']) {

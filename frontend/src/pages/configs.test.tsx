@@ -76,6 +76,34 @@ test('the chosen evaluators are sent with only the settings that were filled in'
   })
 })
 
+test('optional numbers and yes-or-no settings are sent as numbers and true or false', async () => {
+  const api = setup()
+  api.set('POST /configs', config)
+  const { user, at } = open(NEW)
+  await fill(user, 'Retrieval recall', 'Citation validity')
+  expect(screen.getByLabelText('Top k')).toHaveAccessibleDescription('How many documents count. All of them if left empty.')
+  await user.type(screen.getByLabelText('Top k'), '2.5')
+  await user.selectOptions(screen.getByLabelText('Required'), 'Yes')
+  await user.click(save())
+  expect(screen.getByLabelText('Top k')).toHaveAccessibleDescription(/whole number of at least 1/)
+  await user.clear(screen.getByLabelText('Top k'))
+  await user.type(screen.getByLabelText('Top k'), '3')
+  await user.click(save())
+  await waitFor(() => expect(at()).toBe('/p/p1/configs'))
+  expect(api.last('POST /configs')?.body).toMatchObject({ evaluators: [
+    { name: 'retrieval_recall', params: { k: 3 } }, { name: 'citation_validity', params: { required: true } },
+  ] })
+})
+
+test('a setting saved as null or false opens as it was', async () => {
+  const api = setup()
+  const old = { ...BODY, evaluators: [{ name: 'retrieval_recall', params: { k: null } }, { name: 'citation_validity', params: { required: false } }] }
+  api.set('GET /configs/c1', versioned('c1', 'support-assistant', 1, old))
+  open(`${NEW}?from=c1`)
+  expect(await screen.findByLabelText('Top k')).toHaveValue('')
+  expect(screen.getByLabelText('Required')).toHaveValue('false')
+})
+
 test("an evaluator's setting that the API refuses is shown beside it", async () => {
   const api = setup()
   api.set('POST /configs', problem(422, "Invalid settings for evaluator 'regex'", 'invalid_input', [{ field: 'pattern', message: 'not a valid pattern' }]))

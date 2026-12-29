@@ -11,6 +11,7 @@ from evalforge.adapters.base import AdapterResponse
 from evalforge.datasets.importer import CaseIn
 from evalforge.errors import InvalidInput
 from evalforge.evaluators.base import EvalOutcome, Evaluator, Params, case_list, not_applicable
+from evalforge.evaluators.retrieval import NOT_REPORTED, reported_search
 from evalforge.llm.base import LLMError, LLMProvider
 from evalforge.llm.pricing import estimate_cost
 
@@ -48,10 +49,10 @@ class JudgeParams(Params):
     pass_mark: float = Field(default=0.7, ge=0, le=1)
 
 
-def _context(case: CaseIn, response: AdapterResponse) -> str:
-    """What the app had in front of it. Falls back to the case's evidence if it reported no search."""
+def _context(case: CaseIn | None, response: AdapterResponse) -> str:
+    """What the app had in front of it. Falls back to the case's evidence, if given, when it found nothing."""
     parts = [f"[{c.doc_id}] {c.text}" for c in response.retrieved]
-    if not parts:
+    if not parts and case is not None:
         parts = [f"[{d.doc_id}] {d.text}" for d in case.reference_context]
     parts += [
         f"[tool {t.name}] {json.dumps(t.result, ensure_ascii=False, default=str)}"
@@ -100,13 +101,13 @@ class Judge(Evaluator):
                 rationale="The app returned an empty answer",
                 judge_cost_usd=Decimal(0),
             )
-        body = "\n\n".join(
-            f"<{name}>\n{html.escape(text, quote=False)}\n</{name}>"
-            for name, text in {**sections, "answer": response.output or ""}.items()
-        )
-        return self._ask(_INSTRUCTIONS.format(rubric=self._rubric, sections=body))
+        return self._ask({**sections, "answer": response.output or ""})
 
-    def _ask(self, prompt: str) -> EvalOutcome:
+    def _ask(self, sections: dict[str, str]) -> EvalOutcome:
+        body = "\n\n".join(
+            f"<{name}>\n{html.escape(text, quote=False)}\n</{name}>" for name, text in sections.items()
+        )
+        prompt = _INSTRUCTIONS.format(rubric=self._rubric, sections=body)
         cost: Decimal | None = Decimal(0)
         latency, simulated, problem = 0.0, False, ""
         for _ in range(MAX_ATTEMPTS):
@@ -197,7 +198,26 @@ class Policy(Judge):
         return {"question": case.input, "forbidden": "\n".join(terms) or "(none)"}
 
 
-ALL: list[type[Judge]] = [Correctness, Groundedness, Relevance, Policy]
+class ContextRelevance(Judge):
+    """A judge checks that what the app found helps to answer the question."""
+
+    name = "judge_context_relevance"
+    rubric_file = "context_relevance.md"
+
+    def sections(self, case: CaseIn, response: AdapterResponse) -> dict[str, str] | str:
+        return {"question": case.input, "context": _context(None, response)}
+
+    def judge(self, sections: dict[str, str], response: AdapterResponse) -> EvalOutcome:
+        if sections["context"]:
+            return self._ask(sections)
+        if reported_search(response):
+            status, score, reason = "fail", 0.0, "The app found nothing"
+        else:
+            status, score, reason = "error", None, NOT_REPORTED
+        return EvalOutcome(status=status, score=score, rationale=reason, judge_cost_usd=Decimal(0))
+
+
+ALL: list[type[Judge]] = [Correctness, Groundedness, Relevance, Policy, ContextRelevance]
 
 
 # --- Offline judge -------------------------------------------------------------------------------
@@ -272,13 +292,16 @@ def mock_judge_reply(prompt: str) -> str:
     rubric = re.search(r"^Rubric: (\w+)$", prompt, re.MULTILINE)
     kind = rubric[1] if rubric else ""
     parts = {m[1]: html.unescape(m[2]) for m in re.finditer(r"^<(\w+)>\n(.*?)\n</\1>$", prompt, re.M | re.S)}
-    answer = parts["answer"]
+    answer = parts.get("answer", "")  # context relevance has none
     if kind == "correctness":
         score, missing = _share(_words(parts["expected"]), _words(answer))
         reason = f"Expected words not in the answer: {', '.join(missing) or 'none'}"
     elif kind == "groundedness":
         score, missing = _share(_words(answer), _words(parts["context"]))
         reason = f"Answer words not in the context: {', '.join(missing) or 'none'}"
+    elif kind == "context_relevance":
+        score, missing = _share(_words(parts["question"]), _words(parts["context"]))
+        reason = f"Question words not in the context: {', '.join(missing) or 'none'}"
     elif kind == "relevance":
         shared = sorted(_words(parts["question"]) & _words(answer))
         score, missing = (1.0 if shared else 0.0), []

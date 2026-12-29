@@ -1,4 +1,5 @@
 import ast
+import json
 import re
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from demo.support_assistant.search import load_articles, search
 
 from evalforge.adapters.base import AdapterResponse
 from evalforge.datasets.importer import parse_cases
+from evalforge.evaluators.base import EvaluatorSpec
+from evalforge.evaluators.registry import build_evaluators
 
 DEMO = Path(__file__).parents[3] / "demo"
 CASES = parse_cases((DEMO / "data" / "support_v1.jsonl").read_bytes(), "jsonl")
@@ -98,3 +101,41 @@ def test_weak_version_has_each_planned_fault():
         if [t.arguments for t in w.tool_calls] != [t.arguments for t in g.tool_calls]
     ]
     assert 2 <= len(wrong) <= 12
+
+
+def outcomes(app, *names):
+    """Results of these evaluators for every case, with the settings of the demo configurations."""
+    config = json.loads((DEMO / "configs" / "good.json").read_text(encoding="utf-8"))
+    specs = [EvaluatorSpec.model_validate(e) for e in config["evaluators"] if e["name"] in names]
+    assert len(specs) == len(names)
+    suite = build_evaluators(specs, None)
+    return {c.case_id: [e.evaluate(c, ask(app, c)) for e in suite] for c in CASES.valid}
+
+
+@pytest.mark.parametrize(
+    "app,misses,mrr", [(answer_good, 0, 0.979), (answer_weak, 46, 0.326), (answer_fixed, 0, 0.979)]
+)
+def test_demo_retrieval_numbers(app, misses, mrr):
+    found = [
+        r
+        for r in outcomes(app, "retrieval_recall", "retrieval_rank").values()
+        if r[0].status != "not_applicable"
+    ]
+    assert len(found) == 73
+    assert sum(recall.status == "fail" for recall, _ in found) == misses
+    assert round(sum(rank.score for _, rank in found) / 73, 3) == mrr
+
+
+@pytest.mark.parametrize("app", [answer_good, answer_fixed])
+def test_critical_cases_pass_both_retrieval_checks(app):
+    critical = {c.case_id for c in CASES.valid if "critical" in c.tags}
+    results = outcomes(app, "retrieval_recall", "retrieval_rank")
+    assert all(r.status in ("pass", "not_applicable") for c in critical for r in results[c])
+
+
+def test_demo_configurations_use_the_same_evaluators():
+    suites = [
+        json.loads((DEMO / "configs" / f"{v}.json").read_text())["evaluators"]
+        for v in ("good", "weak", "fixed")
+    ]
+    assert suites[0] == suites[1] == suites[2]

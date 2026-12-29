@@ -83,3 +83,17 @@ def test_judge_cost_is_unknown_if_any_judgment_has_no_known_cost():
     assert cost(("pass", Decimal("0.1")), ("fail", None)) is None
     assert cost(("pass", Decimal("0.1")), ("not_applicable", None)) == Decimal("0.1")
     assert cost(("pass", None), name="regex") == 0  # no judge ran, so nothing was spent
+
+
+def test_mean_score_covers_only_scored_cases():
+    cases = [
+        case("a", score=1.0),
+        case("b", "fail", score=0.5),
+        case("c", "error"),
+        case("d", "not_applicable"),
+    ]
+    assert summarize(view(cases)).evaluators[EVALUATOR].mean_score == 0.75
+
+
+def test_mean_score_is_none_when_nothing_was_scored():
+    assert summarize(view(many("en"))).evaluators[EVALUATOR].mean_score is None

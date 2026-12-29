@@ -27,6 +27,8 @@ function SettingInput({ field, value, error, check, onChange }: {
     <Field label={field.label} hint={field.hint} error={error}>
       {(p) => field.kind === 'lines'
         ? <textarea {...p} rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
+        : field.kind === 'choice'
+        ? <select {...p} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{`Usual (${field.setting.default ? 'yes' : 'no'})`}</option><option value="true">Yes</option><option value="false">No</option></select>
         : <input {...p} inputMode={field.kind === 'number' ? 'decimal' : undefined} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />}
     </Field>
   )
