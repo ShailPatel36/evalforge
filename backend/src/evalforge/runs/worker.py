@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from evalforge.adapters.registry import build_adapter
 from evalforge.db import session_factory
-from evalforge.evaluators.registry import default_llm
+from evalforge.evaluators.registry import catalogue, default_llm
 from evalforge.logs import configure_logging
 from evalforge.models import Run
 from evalforge.runs.executor import ExecutorDeps, execute_run
@@ -50,6 +50,7 @@ def recover_stalled(db: Session, queue: RunQueue, older_than_s: float = 60) -> l
 
 def work(stop: threading.Event) -> None:
     settings = get_settings()
+    catalogue()  # a custom evaluator that cannot be used must stop the start, not every run
     redis = Redis.from_url(settings.redis_url)
     queue = RunQueue(redis)
     deps = ExecutorDeps(session_factory(), settings, default_llm(settings, redis), build_adapter)

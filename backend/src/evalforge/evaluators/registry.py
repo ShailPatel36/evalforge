@@ -1,5 +1,5 @@
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Literal
 
 from redis import Redis
@@ -10,22 +10,30 @@ from sqlalchemy.orm import Session
 from evalforge.errors import InfraError, InvalidInput
 from evalforge.evaluators import agent, deterministic, judge, retrieval
 from evalforge.evaluators.base import Evaluator, EvaluatorSpec
+from evalforge.evaluators.custom import load_custom
 from evalforge.llm.base import LLMProvider
 from evalforge.llm.gemini import GeminiLLM
 from evalforge.llm.limiter import RateLimiter
 from evalforge.llm.mock import MockLLM
 from evalforge.models import EvaluatorVersion
-from evalforge.settings import Settings
+from evalforge.settings import Settings, get_settings
 
+EvaluatorKind = Literal["rule", "judge", "custom"]
 _DETERMINISTIC = {e.name: e for e in [*deterministic.ALL, *retrieval.ALL, *agent.ALL]}
 _JUDGES = {e.name: e for e in judge.ALL}
 
 
-def catalogue() -> list[tuple[Literal["rule", "judge"], type[Evaluator]]]:
-    rules: list[tuple[Literal["rule", "judge"], type[Evaluator]]] = [
-        ("rule", e) for e in _DETERMINISTIC.values()
+def _custom() -> dict[str, type[Evaluator]]:
+    return load_custom(tuple(get_settings().evaluator_allowlist), frozenset([*_DETERMINISTIC, *_JUDGES]))
+
+
+def catalogue() -> list[tuple[EvaluatorKind, type[Evaluator]]]:
+    kinds: list[tuple[EvaluatorKind, Iterable[type[Evaluator]]]] = [
+        ("rule", _DETERMINISTIC.values()),
+        ("judge", _JUDGES.values()),
+        ("custom", _custom().values()),
     ]
-    return rules + [("judge", e) for e in _JUDGES.values()]
+    return [(kind, e) for kind, group in kinds for e in group]
 
 
 def default_llm(settings: Settings, redis: Redis | None) -> LLMProvider:
@@ -43,14 +51,15 @@ def build_evaluators(specs: Sequence[EvaluatorSpec], llm: LLMProvider | None) ->
     names = [s.name for s in specs]
     if len(set(names)) != len(names):
         raise InvalidInput("Each evaluator can appear only once in a suite")
+    rules = _DETERMINISTIC | _custom()
     built: list[Evaluator] = []
     for spec in specs:
-        if spec.name in _DETERMINISTIC:
-            built.append(_DETERMINISTIC[spec.name](spec.params))
+        if spec.name in rules:
+            built.append(rules[spec.name](spec.params))
         elif spec.name in _JUDGES:
             built.append(_JUDGES[spec.name](spec.params, llm))
         else:
-            known = ", ".join(sorted([*_DETERMINISTIC, *_JUDGES]))
+            known = ", ".join(sorted([*rules, *_JUDGES]))
             raise InvalidInput(f"Unknown evaluator '{spec.name}'. Known: {known}")
     return built
 

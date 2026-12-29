@@ -130,4 +130,6 @@ python demo/run_agent_demo.py --ids reports/demo-ids.json
 docker compose down -v
 ```
 
+To add a check of your own, see [docs/CUSTOM_EVALUATORS.md](docs/CUSTOM_EVALUATORS.md).
+
 Design and plan: [docs/superpowers](docs/superpowers).

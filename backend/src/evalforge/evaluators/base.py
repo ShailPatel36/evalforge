@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from evalforge.adapters.base import AdapterResponse
 from evalforge.datasets.importer import CaseIn
@@ -19,12 +19,19 @@ class EvaluatorSpec(BaseModel):
 
 class EvalOutcome(BaseModel):
     status: EvalStatus
-    score: float | None  # 0..1; None for error and not_applicable
+    # None for error and not_applicable
+    score: float | None = Field(ge=0, le=1, allow_inf_nan=False)
     rationale: str
     evidence: list[dict[str, Any]] = []
     judge_cost_usd: Decimal | None = None
     judge_latency_ms: float | None = None
     simulated: bool = False
+
+    @model_validator(mode="after")
+    def _score_fits_status(self) -> "EvalOutcome":
+        if (self.score is None) == (self.status in ("pass", "fail")):
+            raise ValueError("a pass or a fail needs a score, and nothing else may have one")
+        return self
 
 
 class Params(BaseModel):
@@ -37,6 +44,7 @@ class Evaluator:
     name: ClassVar[str]
     CODE_VERSION: ClassVar[int] = 1
     Params: ClassVar[type[Params]] = Params
+    source_hash: ClassVar[str | None] = None  # set for custom evaluators, so any edit is a new version
 
     def __init__(self, params: dict[str, Any]) -> None:
         try:
@@ -49,7 +57,8 @@ class Evaluator:
     @property
     def definition(self) -> dict[str, Any]:
         """Everything that decides a score. Its hash is the evaluator's version."""
-        return {"name": self.name, "params": self._given, "code_version": self.CODE_VERSION}
+        source = {"source_hash": self.source_hash} if self.source_hash else {}
+        return {"name": self.name, "params": self._given, "code_version": self.CODE_VERSION} | source
 
     @property
     def version(self) -> str:

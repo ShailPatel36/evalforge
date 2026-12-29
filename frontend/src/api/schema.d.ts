@@ -800,7 +800,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "rule" | "judge";
+            kind: "rule" | "judge" | "custom";
             /** Name */
             name: string;
             /** Params Schema */

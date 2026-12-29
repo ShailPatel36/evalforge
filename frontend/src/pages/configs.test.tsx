@@ -95,6 +95,12 @@ test('optional numbers and yes-or-no settings are sent as numbers and true or fa
   ] })
 })
 
+test('your own evaluators are marked as such', async () => {
+  setup()
+  open(NEW)
+  expect(await screen.findByLabelText(/No promises The answer must not promise too much. Your own code on this server./)).toBeInTheDocument()
+})
+
 test('a list explains itself in the words of the API', async () => {
   setup()
   const { user } = open(NEW)

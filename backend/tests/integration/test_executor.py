@@ -399,3 +399,23 @@ def test_resume_with_a_different_judge_stops_instead_of_mixing(db, project, deps
     done = fresh(db, run)
     assert (done.status, done.stop_reason) == ("failed", "setup_error") and "judge_correctness" in done.error
     assert run_progress(db, run.id)["succeeded"] == 4
+
+
+@pytest.mark.parametrize("bad", ["raise RuntimeError('boom')", "return 'pass'", "return None"])
+def test_custom_evaluator_that_breaks_is_an_error_for_that_case_only(
+    db, project, deps, tmp_path, monkeypatch, bad
+):
+    module = f"breaks_{abs(hash(bad))}"
+    (tmp_path / f"{module}.py").write_text(
+        "from evalforge.evaluators.base import Evaluator, scored\n\n\n"
+        "class Breaks(Evaluator):\n    name = 'breaks'\n\n    def evaluate(self, case, response):\n"
+        f"        if case.case_id == 'c002':\n            {bad}\n        return scored(True, 'fine')\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(get_settings(), "evaluator_allowlist", [f"{module}:Breaks"])
+    run = make_run(db, project, config=make_config(db, project, evaluators=["breaks", "normalized_match"]))
+    execute_run(run.id, deps(App()))
+    assert fresh(db, run).status == "completed"
+    assert len(results(db, run, name="breaks", status="pass")) == 9
+    assert len(results(db, run, name="breaks", status="error")) == 1
+    assert len(results(db, run, name="normalized_match", status="pass")) == 10

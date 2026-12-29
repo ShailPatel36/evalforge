@@ -21,6 +21,7 @@ from evalforge.api.deps import Queue
 from evalforge.api.routes import configs, datasets, policies, projects, runs, sessions, traces
 from evalforge.db import get_engine
 from evalforge.errors import EvalForgeError
+from evalforge.evaluators.registry import catalogue
 from evalforge.logs import configure_logging
 
 log = structlog.get_logger()
@@ -98,6 +99,7 @@ def _on_database(_: Request, exc: Exception) -> JSONResponse:
 
 
 def create_app() -> FastAPI:
+    catalogue()  # a custom evaluator that cannot be used must stop the start, not the first request
     app = FastAPI(title="EvalForge", version="0.1.0", description="LLM evaluation and release gates")
     app.middleware("http")(_observe)
     app.add_exception_handler(EvalForgeError, _on_known)

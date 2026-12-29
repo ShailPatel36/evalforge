@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     rest_allowed_hosts: list[str] = []
     callable_allowlist: list[str] = []
 
+    # Your own evaluators ("package.module:Class"), loaded by the API and the worker.
+    evaluator_allowlist: list[str] = []
+
     # The built dashboard. The default is frontend/dist in this repository, and in the Docker image.
     frontend_dist: Path = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 

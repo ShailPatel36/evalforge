@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from evalforge.analysis.diagnosis import Cause, CauseKind
 from evalforge.analysis.metrics import RunSummary
 from evalforge.datasets.importer import CaseIn
+from evalforge.evaluators.registry import EvaluatorKind
 from evalforge.gates.policy import Check
 from evalforge.projects import Scope
 from evalforge.runs.service import RunLimits
@@ -114,7 +115,7 @@ class VersionedOut(Out):
 
 class EvaluatorInfo(BaseModel):
     name: str
-    kind: Literal["rule", "judge"]
+    kind: EvaluatorKind
     description: str
     params_schema: dict[str, Any]
 

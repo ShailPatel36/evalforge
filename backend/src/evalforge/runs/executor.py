@@ -322,6 +322,8 @@ class _RunJob:
             for version_id, evaluator in self.suite:
                 try:
                     outcome = evaluator.evaluate(case, response)
+                    if not isinstance(outcome, EvalOutcome):  # custom code can return anything
+                        raise TypeError(f"{evaluator.name} returned {outcome!r:.100}, not an EvalOutcome")
                 except QuotaExhausted as exc:
                     self.stop.set("quota_exhausted", str(exc))
                     return

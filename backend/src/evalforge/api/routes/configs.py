@@ -43,7 +43,7 @@ def evaluators(_: Caller) -> list[EvaluatorInfo]:
         EvaluatorInfo(
             name=e.name,
             kind=kind,
-            description=(e.__doc__ or "").strip().splitlines()[0],
+            description=((e.__doc__ or "").strip() or "No description.").splitlines()[0],
             params_schema=e.Params.model_json_schema(),
         )
         for kind, e in catalogue()

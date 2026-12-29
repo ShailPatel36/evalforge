@@ -227,6 +227,7 @@ export const EVALUATORS: Schema<'EvaluatorInfo'>[] = [
   { name: 'numeric_tolerance', kind: 'rule', description: 'Every number must appear.', params_schema: { type: 'object', additionalProperties: false, properties: { tolerance: { type: 'number', title: 'Tolerance', default: 0, minimum: 0 } } } },
   { name: 'required_terms', kind: 'rule', description: 'The answer must contain every term.', params_schema: { type: 'object', additionalProperties: false, properties: { terms: { type: 'array', items: { type: 'string' }, title: 'Terms', default: [], description: 'Those named in a case are added.' } } } },
   { name: 'json_schema', kind: 'rule', description: 'The answer must be JSON that fits a schema.', params_schema: { type: 'object', additionalProperties: false, required: ['schema'], properties: { schema: { type: 'object', title: 'Schema', additionalProperties: true } } } },
+  { name: 'no_promises', kind: 'custom', description: 'The answer must not promise too much.', params_schema: { type: 'object', additionalProperties: false, properties: {} } },
   { name: 'judge_correctness', kind: 'judge', description: 'A judge compares the answer with the expected output.', params_schema: { type: 'object', additionalProperties: false, properties: { pass_mark: { type: 'number', title: 'Pass Mark', default: 0.7, minimum: 0, maximum: 1 } } } },
 ]
 

@@ -152,7 +152,7 @@ function Form({ from, next, evaluators }: { from?: Schema<'VersionedOut'>; next?
             <div key={e.name} className="choice">
               <label className="check">
                 <input type="checkbox" checked={Boolean(on)} onChange={() => setChosen(on ? chosen.filter((n) => n !== e.name) : [...chosen, e.name])} />
-                <span><strong>{evaluatorName(e.name)}</strong> <span className="quiet">{e.kind === 'judge' ? `${e.description} Uses a language model.` : e.description}</span></span>
+                <span><strong>{evaluatorName(e.name)}</strong> <span className="quiet">{`${e.description}${e.kind === 'judge' ? ' Uses a language model.' : e.kind === 'custom' ? ' Your own code on this server.' : ''}`}</span></span>
               </label>
               {on && on.fields.length > 0 && (
                 <div className="field-grid">

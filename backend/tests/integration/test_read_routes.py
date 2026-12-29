@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from evalforge.adapters.base import AdapterError
+from evalforge.settings import get_settings
 from tests.integration.helpers import make_cases
 from tests.integration.test_api import app, client, execute, ok, setup_run, start  # noqa: F401
 from tests.integration.test_executor import App
@@ -102,6 +103,17 @@ def test_evaluator_catalogue_matches_the_registry(client):  # noqa: F811
     # Every name offered is one a config accepts.
     judges = [{"name": e["name"]} for e in catalogue if e["kind"] == "judge"]
     ok(client.post("/configs", json=config(evaluators=judges)), 201)
+
+
+def test_catalogue_says_custom(client, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(get_settings(), "evaluator_allowlist", ["demo.custom_evaluators:NoPromises"])
+    (custom,) = [e for e in ok(client.get("/evaluators")) if e["kind"] == "custom"]
+    assert custom["name"] == "no_promises" and custom["description"]
+    chosen = [{"name": "no_promises", "params": {"phrases": ["for life"]}}]
+    ok(client.post("/configs", json=config(evaluators=chosen)), 201)
+    # The API has no way to add one: a target in a config is just an unknown name.
+    asked = [{"name": "os:system"}]
+    assert client.post("/configs", json=config(evaluators=asked)).status_code == 422
 
 
 def test_trace_list_filters_and_leaves_out_input_and_output(client):  # noqa: F811
