@@ -14,6 +14,8 @@ import { NewRunPage } from './pages/new-run'
 import { PoliciesPage } from './pages/policies'
 import { PolicyFormPage } from './pages/policy-form'
 import { ProjectsPage } from './pages/projects'
+import { ReviewItemPage } from './pages/review-item'
+import { ReviewFormPage, ReviewSetPage, ReviewsPage } from './pages/reviews'
 import { RunPage } from './pages/run'
 import { RunCasePage } from './pages/run-case'
 import { RunsPage } from './pages/runs'
@@ -102,6 +104,10 @@ export const routes: RouteObject[] = [
               { path: 'compare', element: <ComparePage /> },
               { path: 'traces', element: <TracesPage /> },
               { path: 'traces/:traceId', element: <TracePage /> },
+              { path: 'reviews', element: <ReviewsPage /> },
+              { path: 'reviews/new', element: <ReviewFormPage /> },
+              { path: 'reviews/:setId', element: <ReviewSetPage /> },
+              { path: 'reviews/:setId/rate/:itemId?', element: <ReviewItemPage /> },
               { path: 'datasets', element: <DatasetsPage /> },
               { path: 'datasets/:datasetId/import', element: <DatasetImportPage /> },
               { path: 'datasets/versions/:versionId', element: <DatasetVersionPage /> },

@@ -4,7 +4,7 @@ import { Link, NavLink } from 'react-router'
 import { createApi, type Schema } from '../api/client'
 import { SESSION, useSignedIn, type Session } from '../api/queries'
 
-const SECTIONS = [['runs', 'Runs'], ['compare', 'Compare'], ['traces', 'Traces'], ['datasets', 'Datasets'], ['configs', 'Configurations'], ['policies', 'Policies']] as const
+const SECTIONS = [['runs', 'Runs'], ['compare', 'Compare'], ['traces', 'Traces'], ['reviews', 'Reviews'], ['datasets', 'Datasets'], ['configs', 'Configurations'], ['policies', 'Policies']] as const
 
 export function AppShell({ project, children }: { project?: Schema<'ProjectOut'>; children: ReactNode }) {
   const { admin } = useSignedIn()

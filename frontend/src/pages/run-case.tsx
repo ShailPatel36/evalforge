@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import type { Schema } from '../api/client'
 import { useGet, useProject } from '../api/queries'
@@ -9,6 +9,7 @@ import { SpanTimeline } from '../components/SpanTimeline'
 import { ErrorNotice, Facts, Loading, Missing, PageHeading, Part, TableBox, isMissing } from '../components/ui'
 import { count, ms, score, tokens, usd } from '../lib/format'
 import { CAUSES, errorKind, evaluatorName } from '../lib/names'
+import { OverrideDialog, Overrides } from './override'
 
 type Detail = Schema<'RunCaseDetail'>
 type Result = Schema<'ResultOut'>
@@ -85,9 +86,12 @@ function Evidence({ result, found }: { result: Result; found: Found[] }) {
 }
 
 function Scores({ detail, evaluators, found }: { detail: Detail; evaluators: string[]; found: Found[] }) {
+  const { canWrite } = useProject()
+  const [overriding, setOverriding] = useState<Result | null>(null)
   const scored = new Map(detail.results.map((r) => [r.name, r]))
   const names = [...new Set([...evaluators, ...scored.keys()])]
   return (
+    <>
     <TableBox label="Scores">
       {/* On a phone each row stacks, so the reason stays in view. The roles keep it a table for screen readers. */}
       <table className="stack" role="table">
@@ -111,6 +115,10 @@ function Scores({ detail, evaluators, found }: { detail: Detail; evaluators: str
                   {r && name.startsWith('judge_') && (
                     <p className="quiet small">{`Rubric version ${r.evaluator_version.slice(0, 8)}. Estimated judge cost ${usd(r.judge_cost_usd)}`}</p>
                   )}
+                  {r && <Overrides items={r.overrides} />}
+                  {r && canWrite && r.status !== 'not_applicable' && (
+                    <button type="button" className="plain" aria-label={`Override ${evaluatorName(name)}`} onClick={() => setOverriding(r)}>Override</button>
+                  )}
                 </td>
               </tr>
             )
@@ -118,10 +126,12 @@ function Scores({ detail, evaluators, found }: { detail: Detail; evaluators: str
         </tbody>
       </table>
     </TableBox>
+    {overriding && <OverrideDialog result={overriding} onClose={() => setOverriding(null)} />}
+    </>
   )
 }
 
-const Documents = ({ docs, linked }: { docs: Found[]; linked?: boolean }) => (
+export const Documents = ({ docs, linked }: { docs: Found[]; linked?: boolean }) => (
   <ol className="items">
     {docs.map((d, i) => (
       <li key={i} id={linked ? docId(i) : undefined} tabIndex={linked ? -1 : undefined}>
@@ -132,7 +142,7 @@ const Documents = ({ docs, linked }: { docs: Found[]; linked?: boolean }) => (
   </ol>
 )
 
-const Calls = ({ calls, made }: { calls: Call[]; made?: boolean }) => (
+export const Calls = ({ calls, made }: { calls: Call[]; made?: boolean }) => (
   <ol className="items">
     {calls.map((c, i) => (
       <li key={i}>

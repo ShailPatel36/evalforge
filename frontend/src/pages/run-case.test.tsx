@@ -215,3 +215,41 @@ test('evidence never repeats the reason or the tool calls shown below', async ()
   expect(row('^Tool arguments')).toHaveTextContent('Missing: lookup_order {"order_id":"ORD-1001"}')
   expect(row('^Tool arguments')).not.toHaveTextContent('send_mail')
 })
+
+test('an override needs a reason, and the page keeps the original score beside it', async () => {
+  localStorage.clear()
+  const made = { status: 'pass' as const, reason: 'The judge missed a synonym', author: 'Ann', created_at: '2026-12-01T12:00:00Z' }
+  const api = setup()
+  api.set('POST /evaluation-results/res-judge_correctness/overrides', () => {
+    api.set('GET /run-cases/rc-S015', caseDetail({ results: [result('judge_correctness', 'fail', { overrides: [made] })] }))
+    return made
+  })
+  const { user } = open(URL)
+  await user.click(await screen.findByRole('button', { name: 'Override Correctness' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Override Correctness' }))
+  await user.click(dialog.getByRole('button', { name: 'Save override' }))
+  expect(dialog.getByText('Give the reason.')).toBeVisible()
+  expect(dialog.getByText('Enter your name.')).toBeVisible()
+  await user.type(dialog.getByLabelText('Reason'), 'The judge missed a synonym')
+  await user.type(dialog.getByLabelText('Your name'), 'Ann')
+  await user.click(dialog.getByRole('button', { name: 'Save override' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(api.last('POST /evaluation-results/res-judge_correctness/overrides')!.body).toEqual({ status: 'pass', reason: 'The judge missed a synonym', author: 'Ann' })
+  await waitFor(() => expect(row('^Correctness')).toHaveTextContent('Overridden by Ann'))
+  expect(row('^Correctness')).toHaveTextContent('Failed') // the original
+  expect(row('^Correctness')).toHaveTextContent('Passed')
+  expect(row('^Correctness')).toHaveTextContent('The judge missed a synonym')
+  expect(row('^Correctness')).toHaveTextContent('Dec 1, 2026')
+})
+
+test('only results that apply can be overridden, and only with a key that may write', async () => {
+  const detail = caseDetail({ results: [result('judge_correctness', 'fail'), result('tool_arguments', 'not_applicable')] })
+  const api = setup(detail)
+  const { unmount } = open(URL)
+  expect(await screen.findAllByRole('button', { name: /^Override/ })).toHaveLength(1)
+  unmount()
+  api.set('GET /session', { ...KEY_SESSION, scopes: ['read'] })
+  open(URL)
+  await screen.findByRole('heading', { name: 'Case S015' })
+  expect(screen.queryByRole('button', { name: /^Override/ })).toBeNull()
+})

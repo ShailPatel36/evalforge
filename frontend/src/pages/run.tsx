@@ -105,7 +105,9 @@ function OutcomeBar({ metric }: { metric: Metric }) {
 }
 
 function Evaluators({ summary }: { summary: Run['summary'] }) {
+  const overridden = Object.values(summary.evaluators).some((m) => m.overridden > 0)
   return (
+    <>
     <TableBox label="Results by evaluator">
       <table>
         <thead>
@@ -121,7 +123,10 @@ function Evaluators({ summary }: { summary: Run['summary'] }) {
               <th scope="row">{evaluatorName(name)}</th>
               <td className="bar-cell"><OutcomeBar metric={m} /></td>
               <td className="number">{rate(m.passed, m.passed + m.failed)}</td>
-              <td className="number">{percent(m.pass_rate)}</td>
+              <td className="number">
+                {percent(m.pass_rate)}
+                {m.overridden > 0 && <p className="quiet small">{`${percent(m.pass_rate_with_overrides)} with ${count(m.overridden)} ${m.overridden === 1 ? 'override' : 'overrides'}`}</p>}
+              </td>
               <td className="number">{score(m.mean_score)}</td>
               <td className="number">
                 {m.failed ? (
@@ -137,6 +142,8 @@ function Evaluators({ summary }: { summary: Run['summary'] }) {
         </tbody>
       </table>
     </TableBox>
+    {overridden && <p className="quiet">The release gate uses the original results, not the overrides.</p>}
+    </>
   )
 }
 

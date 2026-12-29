@@ -36,6 +36,14 @@ export const CAUSES: Record<CauseKind, string> = {
   other_check: 'Another check failed',
 }
 
+export type Question = Schema<'RatingOut'>['question']
+export type Verdict = Schema<'RatingOut'>['verdict']
+export const QUESTIONS: Record<Question, { name: string; ask: string; hint?: string }> = {
+  correctness: { name: 'Correct', ask: 'Is the answer correct?' },
+  groundedness: { name: 'Supported', ask: 'Is every claim in it supported?', hint: 'By the documents the app found or what its tools returned.' },
+}
+export const VERDICTS: Record<Verdict, string> = { pass: 'Yes', fail: 'No', unsure: 'Cannot tell' }
+
 /** "app_failed in candidate" reads as "App failed in the candidate". */
 export function excludedReason(reason: string) {
   const text = reason.replace(/^succeeded/, 'answered').replaceAll('_', ' ').replace(/ in (?=baseline|candidate)/, ' in the ')

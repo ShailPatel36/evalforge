@@ -241,3 +241,13 @@ test('an app that reports no tokens is not shown as using none', async () => {
   await waitFor(() => expect(screen.getByText('Tokens in / out').nextSibling).toHaveTextContent(/^Not available$/))
   expect(screen.getByText('Estimated judge cost').nextSibling).toHaveTextContent(/^Not available$/)
 })
+
+test('overrides show beside the pass rate, which stays', async () => {
+  setup(run({}, { evaluators: { judge_correctness: metric(48, 52, { overridden: 2, pass_rate_with_overrides: 0.5 }), regex: metric(1, 0) } }))
+  open('/p/p1/runs/r1')
+  await screen.findByRole('heading', { name: 'support-assistant v2' })
+  expect(row('^Correctness')).toHaveTextContent('48%')
+  expect(row('^Correctness')).toHaveTextContent('50% with 2 overrides')
+  expect(screen.getByText(/The release gate uses the original results/)).toBeVisible()
+  expect(row('^Regular expression')).not.toHaveTextContent('override')
+})
