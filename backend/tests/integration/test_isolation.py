@@ -7,6 +7,13 @@ from tests.integration.test_api import app, client, client_for, execute, ok, set
 
 POLICY = {"name": "p", "min_pass_rate": {}, "max_eval_error_rate": 1, "min_coverage": 0}
 
+PROPOSAL = {
+    "trace_id": "{trace}",
+    "dataset_id": "{dataset}",
+    "case": {"case_id": "z", "input": "z"},
+    "proposed_by": "A",
+}
+
 
 @pytest.fixture
 def theirs(client):  # noqa: F811
@@ -19,12 +26,15 @@ def theirs(client):  # noqa: F811
     result = ok(client.get(f"/run-cases/{case['run_case_id']}"))["results"][0]["id"]
     review = {"name": "r", "questions": ["correctness"], "reviewers": ["A"], "run_ids": [run_id]}
     review_set = ok(client.post("/review-sets", json=review), 201)["id"]
+    dataset = ok(client.get("/datasets"))["items"][0]["id"]
+    proposal = fill(PROPOSAL, {"trace": case["trace_id"], "dataset": dataset})
     return {
+        "proposal": ok(client.post("/case-proposals", json=proposal), 201)["id"],
         "result": result,
         "set": review_set,
         "item": ok(client.get(f"/review-sets/{review_set}/items?reviewer=A"))[0]["id"],
         "gate": ok(client.post(f"/runs/{run_id}/gate", json={"policy_id": policy}), 201)["id"],
-        "dataset": ok(client.get("/datasets"))["items"][0]["id"],
+        "dataset": dataset,
         "version": body["dataset_version_id"],
         "config": body["config_id"],
         "run": run_id,
@@ -69,6 +79,11 @@ REQUESTS = [
         "/review-sets",
         {"name": "x", "questions": ["correctness"], "reviewers": ["A"], "run_ids": ["{run}"]},
     ),
+    ("GET", "/traces/{trace}/case-draft", None),
+    ("POST", "/case-proposals", PROPOSAL),
+    ("GET", "/case-proposals/{proposal}", None),
+    ("POST", "/case-proposals/{proposal}/approve", {"version_id": "{version}", "decided_by": "A"}),
+    ("POST", "/case-proposals/{proposal}/reject", {"decided_by": "A", "decision_note": "n"}),
     ("POST", "/runs", {"dataset_version_id": "{version}", "config_id": "{config}"}),
 ]
 
@@ -91,7 +106,15 @@ def test_other_project_gets_404(intruder, theirs):
 
 
 def test_lists_show_only_the_callers_rows(intruder, theirs):
-    for path in ("/datasets", "/runs", "/configs", "/gate-policies", "/traces", "/review-sets"):
+    for path in (
+        "/datasets",
+        "/runs",
+        "/configs",
+        "/gate-policies",
+        "/traces",
+        "/review-sets",
+        "/case-proposals",
+    ):
         assert ok(intruder.get(path))["items"] == [], path
 
 
@@ -108,3 +131,9 @@ def test_foreign_policy_and_baseline_are_not_found(app, db, intruder, theirs):  
         {"policy_id": str(uuid.uuid4())},
     ):
         assert intruder.post(f"/runs/{mine}/gate", json=body).status_code == 404
+
+
+def test_a_proposal_cannot_mix_two_projects(intruder, theirs):
+    dataset = ok(intruder.post("/datasets", json={"name": "mine"}), 201)["id"]
+    mixed = fill(PROPOSAL, theirs | {"dataset": dataset})
+    assert intruder.post("/case-proposals", json=mixed).status_code == 404

@@ -6,11 +6,11 @@ import { StatusLabel, statusText, type Status } from '../components/labels'
 import { PlainText } from '../components/PlainText'
 import { Dialog, ErrorNotice, Field } from '../components/ui'
 import { when } from '../lib/format'
+import { myName, rememberMyName } from '../lib/my-name'
 import { evaluatorName } from '../lib/names'
 
 type Result = Schema<'ResultOut'>
 type Override = Result['overrides'][number]
-const MY_NAME = 'evalforge-my-name'
 
 export function OverrideDialog({ result, onClose }: { result: Result; onClose: () => void }) {
   const api = useApi()
@@ -20,14 +20,14 @@ export function OverrideDialog({ result, onClose }: { result: Result; onClose: (
   const choices = (['pass', 'fail'] as const).filter((s) => s !== now)
   const [status, setStatus] = useState<'pass' | 'fail'>(choices[0]!)
   const [reason, setReason] = useState('')
-  const [author, setAuthor] = useState(() => localStorage.getItem(MY_NAME) ?? '')
+  const [author, setAuthor] = useState(myName)
   const [tried, setTried] = useState(false)
   const save = useMutation({
     mutationFn: () => api.post('/evaluation-results/{result_id}/overrides', {
       path: { result_id: result.id }, body: { status, reason: reason.trim(), author: author.trim() },
     }),
     onSuccess: async () => {
-      localStorage.setItem(MY_NAME, author.trim())
+      rememberMyName(author.trim())
       void client.invalidateQueries({ queryKey: [project.id, '/runs/{run_id}'] })
       await client.invalidateQueries({ queryKey: [project.id, '/run-cases/{run_case_id}'] })
       onClose()

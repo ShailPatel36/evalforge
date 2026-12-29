@@ -4,13 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useRefreshDatasets, useVersion } from '../api/datasets'
 import type { Schema } from '../api/client'
 import { useApi, useProject } from '../api/queries'
-import { JsonField } from '../components/JsonField'
-import { ErrorNotice, Field, Loading, Missing, PageHeading, fieldError, isMissing } from '../components/ui'
-import { parseJson, splitList } from '../lib/json'
+import { CaseFields, useCaseFields } from '../components/CaseFields'
+import { ErrorNotice, Loading, Missing, PageHeading, isMissing } from '../components/ui'
 import { NotAllowed } from './not-allowed'
-
-type Case = Schema<'CaseIn'>
-const EMPTY = { case_id: '', input: '', expected_output: '', tags: '', difficulty: 'medium', reference_context: '', expected_tool_calls: '', metadata: '' }
 
 export function CaseFormPage() {
   const { versionId = '' } = useParams()
@@ -19,31 +15,14 @@ export function CaseFormPage() {
   const navigate = useNavigate()
   const refresh = useRefreshDatasets()
   const loaded = useVersion(versionId)
-  const [form, setForm] = useState(EMPTY)
+  const fields = useCaseFields()
   const [tried, setTried] = useState(false)
   const back = `/p/${project.id}/datasets/versions/${versionId}`
-  const json = {
-    reference_context: parseJson(form.reference_context, 'list'),
-    expected_tool_calls: parseJson(form.expected_tool_calls, 'list'),
-    metadata: parseJson(form.metadata, 'object'),
-  }
   const save = useMutation({
-    mutationFn: () => api.post('/dataset-versions/{version_id}/cases', {
-      path: { version_id: versionId },
-      body: {
-        case_id: form.case_id.trim(),
-        input: form.input,
-        expected_output: form.expected_output || null,
-        tags: splitList(form.tags),
-        difficulty: form.difficulty as Case['difficulty'],
-        reference_context: (json.reference_context.value ?? []) as Case['reference_context'],
-        expected_tool_calls: (json.expected_tool_calls.value ?? null) as Case['expected_tool_calls'],
-        metadata: (json.metadata.value ?? {}) as Case['metadata'],
-      },
-    }),
-    onSuccess: () => {
+    mutationFn: (body: Schema<'CaseIn'>) => api.post('/dataset-versions/{version_id}/cases', { path: { version_id: versionId }, body }),
+    onSuccess: (_, { case_id }) => {
       void refresh()
-      void navigate(back, { state: { saved: `Case ${form.case_id.trim()} is added.` } })
+      void navigate(back, { state: { saved: `Case ${case_id} is added.` } })
     },
   })
   if (!canWrite) return <NotAllowed title="Add a case" />
@@ -57,37 +36,16 @@ export function CaseFormPage() {
       </>
     )
   }
-  const wrong = { case_id: form.case_id.trim() ? undefined : 'Enter an ID, such as S101.', input: form.input ? undefined : 'Enter the question.' }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setTried(true)
-    if (!wrong.case_id && !wrong.input && !Object.values(json).some((x) => x.error)) save.mutate()
+    if (fields.value) save.mutate(fields.value)
   }
-  const text = (name: keyof typeof form) => ({
-    value: form[name],
-    onChange: (e: { target: { value: string } }) => setForm({ ...form, [name]: e.target.value }),
-  })
-  const problem = (name: 'case_id' | 'input') => (tried ? wrong[name] : undefined) ?? fieldError(save.error, name)
-  const jsonProps = (name: keyof typeof json) => ({
-    value: form[name],
-    check: tried,
-    error: fieldError(save.error, name),
-    onChange: (value: string) => setForm({ ...form, [name]: value }),
-  })
   return (
     <>
       <PageHeading title={`Add a case to ${loaded.data.dataset_name} v${loaded.data.number}`} />
       <form className="page-form narrow" onSubmit={submit} noValidate>
-        <Field label="Case ID" hint="Unique in this version." error={problem('case_id')}>{(p) => <input {...p} maxLength={200} {...text('case_id')} />}</Field>
-        <Field label="Question" hint="What the app is asked." error={problem('input')}>{(p) => <textarea {...p} rows={3} {...text('input')} />}</Field>
-        <Field label="Expected answer" hint="Optional. Correctness is judged against it." error={fieldError(save.error, 'expected_output')}>{(p) => <textarea {...p} rows={3} {...text('expected_output')} />}</Field>
-        <Field label="Tags" hint="Separate them with commas. The tag critical means a release is blocked if this case fails." error={fieldError(save.error, 'tags')}>{(p) => <input {...p} {...text('tags')} />}</Field>
-        <Field label="Difficulty">
-          {(p) => <select {...p} {...text('difficulty')}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>}
-        </Field>
-        <JsonField label="Reference documents" hint={'Optional JSON list, such as [{"doc_id": "returns", "text": "You have 30 days."}]'} shape="list" {...jsonProps('reference_context')} />
-        <JsonField label="Expected tool calls" hint={'Optional JSON list, such as [{"name": "lookup_order", "arguments": {"order_id": "A1"}}]'} shape="list" {...jsonProps('expected_tool_calls')} />
-        <JsonField label="Metadata" hint={'Optional JSON object, such as {"required_terms": ["30 days"]}'} shape="object" {...jsonProps('metadata')} />
+        <CaseFields fields={fields} tried={tried} refused={save.error} />
         {save.isError && <ErrorNotice error={save.error} />}
         <div className="actions">
           <button type="submit" className="primary" disabled={save.isPending}>Add case</button>

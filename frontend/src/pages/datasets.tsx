@@ -48,6 +48,7 @@ export function DatasetsPage() {
   return (
     <>
       <PageHeading title="Datasets">
+        <Link to={`${base}/proposals`}>Proposed cases</Link>
         {canWrite && <button type="button" className="primary" onClick={() => setCreating(true)}>New dataset</button>}
       </PageHeading>
       {datasets.isPending && <Loading what="datasets" />}

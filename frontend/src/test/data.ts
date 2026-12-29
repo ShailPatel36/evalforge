@@ -269,3 +269,7 @@ export const judge = (more: Partial<Judge> = {}): Judge => ({
 export const agreement = (questions: Schema<'QuestionAgreement'>[]): Schema<'AgreementOut'> => ({
   set_id: 's1', set_name: 'calibration', items: 40, reviewers: ['Ann', 'Bo'], questions,
 })
+export const proposal = (more: Partial<Schema<'ProposalOut'>> = {}): Schema<'ProposalOut'> => ({
+  id: 'cp1', trace_id: 't1', dataset_id: 'd1', dataset_name: 'support', case: testCase('case-3fa9c1'), note: 'Promises too much', proposed_by: 'Ann',
+  created_at: '2026-12-01T10:00:00Z', status: 'proposed', decided_by: null, decision_note: '', decided_at: null, version_id: null, version_number: null, ...more,
+})

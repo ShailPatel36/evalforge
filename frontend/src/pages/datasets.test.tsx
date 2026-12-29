@@ -4,7 +4,7 @@ import { fakeApi, open, problem } from '../test/render'
 
 const READER = { ...KEY_SESSION, scopes: ['read'] }
 const dataset = { id: 'd1', name: 'support', created_at: '2026-12-01T09:00:00Z', versions: [datasetVersion('v1', 1, { status: 'published', case_count: 100 }), datasetVersion('v2', 2)] }
-const listed = (...items: ReturnType<typeof testCase>[]) => ({ items, next_cursor: null, matched: items.length, total: 2 })
+const listed = (...items: ReturnType<typeof testCase>[]) => ({ items, next_cursor: null, matched: items.length, total: 2, lineage: {} })
 const setup = (version = datasetVersion('v2', 2), session: unknown = KEY_SESSION) =>
   fakeApi({
     'GET /session': session,

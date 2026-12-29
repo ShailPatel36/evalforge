@@ -101,6 +101,9 @@ class CasePage(BaseModel):
     next_cursor: str | None
     matched: int
     total: int = Field(description="All cases in the version, whatever the filter")
+    lineage: dict[str, uuid.UUID] = Field(
+        description="By case ID: the trace that a case on this page was made from"
+    )
 
 
 class DatasetOut(Out):
@@ -299,6 +302,49 @@ class RatingsIn(In):
     answers: dict[Question, Verdict] = Field(min_length=1)
     note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
     final: bool = Field(default=False, description="Settles a disagreement. Needs a note")
+
+
+ProposalStatus = Literal["proposed", "approved", "rejected"]
+
+
+class CaseDraft(BaseModel):
+    case: CaseIn
+    dataset_id: uuid.UUID | None = Field(description="Where the case comes from, if the trace is from a run")
+
+
+class ProposalIn(In):
+    trace_id: uuid.UUID
+    dataset_id: uuid.UUID
+    case: CaseIn
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    proposed_by: Name
+
+
+class ApprovalIn(In):
+    version_id: uuid.UUID
+    decided_by: Name
+
+
+class RejectionIn(In):
+    decided_by: Name
+    decision_note: Words = Field(max_length=2000)
+
+
+class ProposalOut(BaseModel):
+    id: uuid.UUID
+    trace_id: uuid.UUID
+    dataset_id: uuid.UUID
+    dataset_name: str
+    case: CaseIn
+    note: str
+    proposed_by: str
+    created_at: datetime
+    status: ProposalStatus
+    decided_by: str | None
+    decision_note: str
+    decided_at: datetime | None
+    version_id: uuid.UUID | None = Field(description="The version it was added to")
+    version_number: int | None
 
 
 class GateIn(In):

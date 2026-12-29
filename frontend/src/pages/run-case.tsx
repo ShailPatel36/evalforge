@@ -257,6 +257,7 @@ export function RunCasePage() {
   const [search] = useSearchParams()
   const run = useRun(runId)
   const loaded = useRunCase(runCaseId)
+  const { project, canWrite } = useProject()
   const place = useNeighbours(runId, run.data, runCaseId, search)
   const detail = loaded.data
   if (isMissing(loaded.error) || (detail && detail.run_id !== runId)) return <Missing what="Case" />
@@ -269,6 +270,7 @@ export function RunCasePage() {
           {detail && <StatusLabel status={detail.status as Status} text={detail.error_kind ? `App failed (${errorKind(detail.error_kind)})` : undefined} />}
           {detail?.simulated && <SimulatedLabel />}
           {detail && <span className="tags">{[...(detail.case.tags ?? []), `${detail.case.difficulty} difficulty`].map((t) => <span key={t} className="tag">{t}</span>)}</span>}
+          {canWrite && detail?.trace_id && detail.causes.length > 0 && <Link className="button" to={`/p/${project.id}/traces/${detail.trace_id}/propose`}>Make this a test case</Link>}
         </PageHeading>
       )}
       {run.error && !isActive(run.data) && <ErrorNotice error={run.error} onRetry={() => run.refetch()} />}

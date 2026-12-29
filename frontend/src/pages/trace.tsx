@@ -1,5 +1,5 @@
-import { useParams } from 'react-router'
-import { useGet } from '../api/queries'
+import { Link, useParams } from 'react-router'
+import { useGet, useProject } from '../api/queries'
 import { SimulatedLabel, StatusLabel } from '../components/labels'
 import { PlainValue } from '../components/PlainText'
 import { SpanTimeline } from '../components/SpanTimeline'
@@ -11,6 +11,7 @@ const Recorded = ({ value }: { value: unknown }) => (value == null ? <p>Nothing 
 
 export function TracePage() {
   const { traceId = '' } = useParams()
+  const { project, canWrite } = useProject()
   const loaded = useGet('/traces/{trace_id}', { path: { trace_id: traceId } })
   const trace = loaded.data
   if (!trace) {
@@ -22,6 +23,7 @@ export function TracePage() {
       <PageHeading title={trace.name}>
         <StatusLabel status={traceStatus(trace)} />
         {trace.simulated && <SimulatedLabel />}
+        {canWrite && <Link className="button" to={`/p/${project.id}/traces/${trace.id}/propose`}>Make this a test case</Link>}
       </PageHeading>
       <p className="quiet wrap">{`Trace ID ${trace.trace_id}`}</p>
       <Facts facts={[

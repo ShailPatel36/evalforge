@@ -19,6 +19,7 @@ from evalforge.datasets.service import (
 from evalforge.errors import InvalidInput
 from evalforge.models import Case, Dataset, DatasetVersion
 from evalforge.projects import get_owned
+from evalforge.proposals import lineage
 
 router = APIRouter(tags=["datasets"])
 _FORMATS: dict[str, Format] = {"jsonl": "jsonl", "ndjson": "jsonl", "csv": "csv"}
@@ -91,8 +92,13 @@ def version_cases(
         query = query.where(literal(tag) == any_(Case.tags))
     matched = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows, after = paginate(db, query, [(Case.case_id, str)], limit, cursor)
+    items = [to_case_in(r) for r in rows]
     return CasePage(
-        items=[to_case_in(r) for r in rows], next_cursor=after, matched=matched, total=version.case_count
+        items=items,
+        next_cursor=after,
+        matched=matched,
+        total=version.case_count,
+        lineage=lineage(db, version.dataset_id, items),
     )
 
 

@@ -15,6 +15,8 @@ import { PoliciesPage } from './pages/policies'
 import { PolicyFormPage } from './pages/policy-form'
 import { ProjectsPage } from './pages/projects'
 import { AgreementPage } from './pages/agreement'
+import { ProposalPage, ProposalsPage } from './pages/proposals'
+import { ProposeCasePage } from './pages/propose-case'
 import { ReviewItemPage } from './pages/review-item'
 import { ReviewFormPage, ReviewSetPage, ReviewsPage } from './pages/reviews'
 import { RunPage } from './pages/run'
@@ -105,12 +107,15 @@ export const routes: RouteObject[] = [
               { path: 'compare', element: <ComparePage /> },
               { path: 'traces', element: <TracesPage /> },
               { path: 'traces/:traceId', element: <TracePage /> },
+              { path: 'traces/:traceId/propose', element: <ProposeCasePage /> },
               { path: 'reviews', element: <ReviewsPage /> },
               { path: 'reviews/new', element: <ReviewFormPage /> },
               { path: 'reviews/:setId', element: <ReviewSetPage /> },
               { path: 'reviews/:setId/agreement', element: <AgreementPage /> },
               { path: 'reviews/:setId/rate/:itemId?', element: <ReviewItemPage /> },
               { path: 'datasets', element: <DatasetsPage /> },
+              { path: 'datasets/proposals', element: <ProposalsPage /> },
+              { path: 'datasets/proposals/:proposalId', element: <ProposalPage /> },
               { path: 'datasets/:datasetId/import', element: <DatasetImportPage /> },
               { path: 'datasets/versions/:versionId', element: <DatasetVersionPage /> },
               { path: 'datasets/versions/:versionId/cases/new', element: <CaseFormPage /> },

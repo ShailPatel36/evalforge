@@ -28,13 +28,15 @@ function Publish({ version, onClose }: { version: Version; onClose: () => void }
   )
 }
 
-function CaseDetails({ item }: { item: Schema<'CaseIn'> }) {
+function CaseDetails({ item, traceId }: { item: Schema<'CaseIn'>; traceId?: string }) {
+  const { project } = useProject()
   const facts: [string, unknown][] = [
     ['Reference documents', item.reference_context?.length ? item.reference_context : undefined],
     ['Expected tool calls', item.expected_tool_calls ?? undefined],
     ['Metadata', Object.keys(item.metadata ?? {}).length ? item.metadata : undefined],
   ]
   return (
+    <>
     <details>
       <summary className="case-input">{item.input.length > 160 ? `${item.input.slice(0, 160)}...` : item.input}</summary>
       {item.input.length > 160 && <><h3>Question</h3><PlainText text={item.input} /></>}
@@ -42,6 +44,8 @@ function CaseDetails({ item }: { item: Schema<'CaseIn'> }) {
       {item.expected_output == null ? <p className="quiet">None given</p> : <PlainText text={item.expected_output} />}
       {facts.filter(([, value]) => value !== undefined).map(([name, value]) => <div key={name}><h3>{name}</h3><PlainValue value={value} /></div>)}
     </details>
+    {traceId && <p className="small"><Link to={`/p/${project.id}/traces/${traceId}`}>Made from a trace</Link></p>}
+    </>
   )
 }
 
@@ -49,6 +53,7 @@ function Cases({ version, addTo }: { version: Version; addTo: string | false }) 
   const [search] = useSearchParams()
   const tag = search.get('tag') ?? ''
   const cases = useGetPages('/dataset-versions/{version_id}/cases', { path: { version_id: version.id }, query: { tag: tag || undefined } })
+  const lineage: Record<string, string> = Object.assign({}, ...(cases.data?.pages ?? []).map((p) => p.lineage))
   return (
     <Part title="Cases">
       {tag && <p>{`Only cases tagged ${tag}. `}<Link to="?" preventScrollReset>Show all cases</Link></p>}
@@ -67,7 +72,7 @@ function Cases({ version, addTo }: { version: Version; addTo: string | false }) 
                 {cases.items.map((c) => (
                   <tr key={c.case_id}>
                     <th scope="row">{c.case_id}</th>
-                    <td className="reason"><CaseDetails item={c} /></td>
+                    <td className="reason"><CaseDetails item={c} traceId={lineage[c.case_id]} /></td>
                     <td><span className="tags">{c.tags?.map((t) => <Link key={t} className="tag" to={`?tag=${encodeURIComponent(t)}`} preventScrollReset>{t}</Link>)}</span></td>
                     <td>{c.difficulty}</td>
                   </tr>

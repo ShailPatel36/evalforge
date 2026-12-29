@@ -296,6 +296,24 @@ class ReviewRating(Owned, Base):
     final: Mapped[bool]
 
 
+class CaseProposal(Owned, Base):
+    """A test case somebody wants to make from a trace. `body` holds the whole case."""
+
+    __tablename__ = "case_proposals"
+    __table_args__ = (_one_of("status", "proposed", "approved", "rejected"),)
+
+    trace_pk: Mapped[uuid.UUID] = mapped_column(ForeignKey("traces.id"))
+    dataset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("datasets.id"), index=True)
+    body: Mapped[dict[str, Any]] = mapped_column(Json)
+    note: Mapped[str] = mapped_column(Text)
+    proposed_by: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    decided_by: Mapped[str | None] = mapped_column(Text)
+    decision_note: Mapped[str] = mapped_column(Text)
+    version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("dataset_versions.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ResultOverride(Owned, Base):
     """Never changed or deleted. The newest row counts, and the result keeps its own status and score."""
 
