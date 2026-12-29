@@ -102,10 +102,79 @@ findings and eight minor ones. Fixed, each with a test that failed first:
 - Previous and next on a case page load the case list 100 at a time, which is slow in runs with thousands of cases.
 - The run pickers list the newest 200 runs.
 
+## Phase 3: deeper checks (in progress, built 2026-12-28)
+
+Done: causes of failures, search and citation checks, agent checks, your own evaluators, blind reviews, overrides,
+agreement between judges and reviewers, and turning a failure into a test case.
+
+**Not done:** the calibration by a person and the real Gemini sample. No judge here has been checked against human
+ratings yet. The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
+
+### Demo results
+
+From a new, empty Docker stack. **Simulated:** the answers and the judges. The search misses and wrong tool calls are
+real behaviour of the demo code.
+
+| Why cases failed | good | weak | fixed |
+|---|---|---|---|
+| Failed cases | 1 of 100 | 61 of 100 | 1 of 100 |
+| Right document not found | 0 | 46 | 0 |
+| Claim without support | 0 | 35 | 0 |
+| Wrong tool use | 0 | 5 | 0 |
+| Wrong result, with no earlier cause | 1 | 1 | 1 |
+| How high the first right document ranks (mean reciprocal rank, 73 cases) | 0.979 | 0.326 | 0.979 |
+
+One case can have several causes.
+
+| Agent demo, cases passed | good | weak |
+|---|---|---|
+| Task done | 15 of 15 | 13 of 15 |
+| Allowed path | 15 of 15 | 11 of 15 |
+| Valid arguments | 15 of 15 | 14 of 15 |
+| Step limits | 15 of 15 | 13 of 15 |
+| Recovery from failed calls | 3 of 3 | 1 of 3 |
+
+### Tests
+
+608 backend, 181 dashboard and 75 browser tests passed on 2026-12-28, on a development laptop. They have not run on
+GitHub Actions yet. The new browser tests cover:
+
+- **From a failure to a test:** see that the weak version fails mostly because the right document was not found, open
+  such a case, propose it, approve it into a draft, and follow it back to its trace.
+- **Agent:** find the step where the weak agent went wrong.
+- **Review:** two people rate two answers with the keyboard. What the browser receives names no run or version, and the
+  page says there are too few ratings for a kappa.
+- **Override:** a critical case is overridden to failed, and the gate decision stays the same.
+- **Accessibility:** 25 pages and seven dialogs, in light and dark, with no axe violations and no sideways scroll at 375
+  or 320 px.
+
+They also found a fault: a new case ID that looked like a card number was silently changed when it was saved. It is now
+refused with a message.
+
+### API response times
+
+Measured as in Phase 2, on a laptop, with 100-case runs and a review of 100 answers rated by two people. 21 read routes;
+the slowest p95 was 228 ms (limit 500 ms). In an earlier run the same day it was 396 ms.
+
+| Request | p50 | p95 |
+|---|---|---|
+| comparison | 94 ms | 228 ms |
+| run summary | 57 ms | 154 ms |
+| agreement of judges and reviewers | 39 ms | 114 ms |
+| answers of a review | 20 ms | 32 ms |
+| proposed cases | 11 ms | 23 ms |
+
+### Known limits of the deeper checks
+
+- Reviewer names are typed, not proven. Anyone with a write key can rate under any name.
+- An answer is compared with a judge only after every reviewer has rated it, so one who stops early holds it back.
+- Kappa is shown from 20 rated answers on. That is a minimum, not a promise that the number is exact.
+- A cause is worked out from the checks that ran. Without a search check, the page says that a failed search cannot be
+  ruled out.
+
 ## Next
 
-Planned, not started:
-
-- [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): causes of failures, agent checks, human review and
-  calibration, failures as test cases, real Gemini sample
-- [Phase 4](superpowers/plans/2026-12-28-phase-4-showcase.md): public view-only demo, pictures, diagram, demo script
+- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): the real Gemini sample, the calibration by
+  a person, and one independent review
+- [Phase 4](superpowers/plans/2026-12-28-phase-4-showcase.md), not started: public view-only demo, pictures, diagram,
+  demo script

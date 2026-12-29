@@ -85,7 +85,7 @@ test('import, publish, configure, run and gate from an empty project', async ({ 
 
   await nav.getByRole('link', { name: 'Configurations' }).click()
   await page.getByRole('link', { name: 'New configuration' }).click()
-  await page.getByLabel('Name').fill('assistant')
+  await page.getByLabel('Name', { exact: true }).fill('assistant')
   await page.getByLabel('How to reach the app').selectOption('python')
   await page.getByLabel('Function').fill('demo.support_assistant.app:answer_good')
   await page.getByRole('checkbox', { name: /^Required terms/ }).check()
@@ -161,6 +161,8 @@ test('the main path works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()
   await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Proposed cases' })).toBeFocused()
   await page.keyboard.press('Tab')
   const open = page.getByRole('button', { name: 'New dataset' })
   await expect(open).toBeFocused()

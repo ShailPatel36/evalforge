@@ -50,6 +50,9 @@ def draft_case(db: Session, trace: Trace) -> tuple[CaseIn, uuid.UUID | None]:
 def _clean(case: CaseIn, private: set[str]) -> CaseIn:
     # Field by field, so that a project's private field called "input" cannot blank the question itself.
     body = {name: redact(value, private) for name, value in case.model_dump(mode="json").items()}
+    if body["case_id"] != case.case_id:  # a changed ID would surprise people, and two IDs could become one
+        message = "This looks like a personal detail or a key. Choose another ID"
+        raise InvalidInput(message, [{"field": "case.case_id", "message": message}])
     if left := [name for name, value in body.items() if has_secret(value)]:
         message = "This looks like a password or a key. Remove it"
         raise InvalidInput(

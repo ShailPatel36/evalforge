@@ -268,3 +268,10 @@ def test_an_archived_project_takes_no_proposal(client, db, project, place):  # n
     db.commit()
     assert propose(client, trace, dataset, case_id="T2").status_code == 409
     assert approve(client, made, draft).status_code == 409
+
+
+def test_a_case_id_is_refused_rather_than_changed(client, place):  # noqa: F811
+    trace, dataset, _ = place
+    r = propose(client, trace, dataset, case_id="E1798516505219")  # passes the check digit of a card number
+    assert r.status_code == 422 and "1798516505219" not in r.text
+    assert [d["field"] for d in r.json()["error"]["details"]] == ["case.case_id"]

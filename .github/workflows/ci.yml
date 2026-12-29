@@ -42,7 +42,7 @@ jobs:
       - run: npm run lint && npm run typecheck && npm test && npm run build
 
   # The release gate itself: the weak assistant must be blocked and the repaired one must pass.
-  # Then the same story in a real browser, with an accessibility scan of every page.
+  # Then the whole story in a real browser, causes, reviews and proposals included, with an accessibility scan.
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 25

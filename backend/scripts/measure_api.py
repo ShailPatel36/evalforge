@@ -44,6 +44,12 @@ def main() -> int:
             "configs": "/configs",
             "policies": "/gate-policies",
         }
+        if proposals := get("/case-proposals")["items"]:
+            paths |= {
+                "case proposals": "/case-proposals",
+                "one proposal": f"/case-proposals/{proposals[0]['id']}",
+                "case draft": f"/traces/{case['trace_id']}/case-draft",
+            }
         if reviews := get("/review-sets")["items"]:
             review = max(reviews, key=lambda r: r["items"])
             who = quote(review["reviewers"][0])
@@ -51,6 +57,7 @@ def main() -> int:
             paths |= {
                 "reviews": "/review-sets",
                 "review answers": answers,
+                "agreement": f"/review-sets/{review['id']}/agreement",
                 "one answer to rate": f"/review-items/{get(answers)[0]['id']}?reviewer={who}",
             }
         print(
