@@ -22,7 +22,7 @@ For a screen share or a recording. All numbers come from the saved demo, and a t
 | 2:30 | Same page | Open the trace | "Every step the app took, with what it searched for and what it found." |
 | 2:50 | **Start of the demo**, then **See it blocked** | Point at the failed checks | "The release policy sets the limits. 5 of 14 checks fail, and 9 critical cases did not pass. In CI this is exit code 1, and the release stops." |
 | 3:30 | **Start of the demo**, then **See the repaired version pass** | Point at the result | "The repaired version passes the same policy: 99 of 100 correct." |
-| 3:50 | First page, *A small sample with the real Gemini* | Read the numbers | "I also ran it with the real Gemini on 10 questions. And I rated 47 answers myself, to check Gemini as a judge. We agreed on 29 of the 41 that could be compared. That is not good enough to rely on, and part of the reason is my own rating page. So the project says the judge is unproven." |
+| 3:50 | First page, *A small sample with the real Gemini* | Read the numbers | "I also ran it with the real Gemini on 10 questions. And I rated 47 answers myself, to check Gemini as a judge. In the first round we agreed on 29 of the 41 that could be compared. I made the rating page clearer and rated again: 29 of 47. My ratings were not steady enough to test it, so the project says the judge is unproven." |
 | 4:30 | First page | Stop clicking | "What is missing: user accounts, tests under heavy load, and a second round of ratings. The next step is a clearer rating page, then that round." |
 
 ## Questions you may get
@@ -34,9 +34,11 @@ cause and stops the release. I built three faults into the weak version on purpo
 invented promise to about one answer in five, and sometimes looks up the wrong order. EvalForge is not told about them.
 It proves nothing about how good a model is.
 
-**Why did the ratings and the judge disagree?** Mostly the judge said yes and the person said no. On "is every claim
-supported?" they agreed on 8 of 27, but in 35 of the 47 answers every sentence stands word for word in the sources. The
-rating page also does not say that extra correct detail is fine. The numbers are in [PROGRESS.md](PROGRESS.md).
+**Why did the ratings and the judge disagree?** In the first round the rating page did not give the judge's rules. The
+second round did, and agreement was no better: 29 of 47 on correctness, 13 of 36 on "is every claim supported?". 13 of
+the 41 correctness ratings that can be compared changed between the rounds, so the ratings themselves are not steady
+enough to test a judge. A proper check needs new answers and at least two people who practise first. The numbers are in
+[PROGRESS.md](PROGRESS.md).
 
 **Why not use an existing evaluation library?** For control: each check is short, versioned and stored with the run. A
 library would have brought more measures sooner. See [ARCHITECTURE.md](ARCHITECTURE.md).

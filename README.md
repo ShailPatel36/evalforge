@@ -35,7 +35,7 @@ the tool finds faults in an app's behaviour, not how good any model is.
 </picture>
 
 A small sample with the real Gemini, 10 questions, is in [docs/results](docs/results/README.md). Gemini as a judge has
-been compared with one person once, and the result was [not good enough to rely on](docs/PROGRESS.md).
+been compared with one person twice, and the results were [not good enough to rely on](docs/PROGRESS.md).
 
 ## Run it yourself
 

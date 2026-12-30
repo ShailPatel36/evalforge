@@ -128,10 +128,27 @@ rules, not by Gemini.
 - The simulated judge was not compared with these ratings.
 - The ratings themselves are not in the repository, so these numbers cannot be recalculated from it.
 
-**Second round: prepared, not rated yet.** The rating page now shows, beside each choice, the same rules that the judge
-gets, and it says that an answer can be supported without being correct. The round uses the same 47 answers in a new
-order, and the verdicts Gemini gave in the first round, so it needs no new calls. That makes it weaker evidence than new
-answers would be: the same person has rated these before and could see the first comparison. Both rounds stay reported.
+**Calibration, second round (2026-12-30): not usable either.** The same person rated the same 47 answers in a new order,
+and was compared with the verdicts Gemini gave in the first round, so no new calls were made. By then the rating page
+showed, beside each choice, the judge's rules in short.
+
+| Question | Compared | Agreed (95% interval) | Cohen's kappa (95% interval) | Both yes | Both no | Only judge yes | Only person yes | Cannot tell |
+|---|---|---|---|---|---|---|---|---|
+| Is it correct? | 47 of 47 | 29, 61.7% (46.8% to 74.5%) | 0.23 (-0.05 to 0.49) | 12 | 17 | 11 | 7 | 0 |
+| Is every claim supported? | 36 of 47 | 13, 36.1% (22.2% to 52.8%) | 0.02 (-0.14 to 0.15) | 3 | 10 | 22 | 1 | 11 |
+
+- Both kappa intervals include 0, so this agreement cannot be told apart from chance.
+- The ratings often do not follow the rules on the page. 23 answers hold the expected answer word for word, and 11 of
+  them were rated as not correct. Of the 24 that do not, 7 were rated as correct, among them "Sorry, I could not find an
+  answer to that in our help pages."
+- In 35 answers every sentence stands in the sources shown. 3 of those were rated as supported, 24 as not, 8 as unclear.
+- The two rounds differ from each other: of the 41 answers with a yes or no on correctness in both, 13 changed.
+- The round took 6 minutes, about 8 seconds an answer.
+- Gemini called exactly those 23 answers correct that hold the expected answer word for word. That is a check by text,
+  not by a person, and on easy cases. It does not show that the judge can be trusted on answers in other words.
+- **So the judge is still not calibrated.** Clearer rules alone did not fix the ratings. The next attempt should use new
+  answers and at least two people who first practise on a few examples. Until then, do not let a Gemini judge decide a
+  release alone.
 
 The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
 
@@ -252,4 +269,5 @@ One minor one is open: no test notices when the API changes inside free-form par
 
 ## Next
 
-- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): a second calibration round
+- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): a usable calibration, with new answers and at
+  least two people
