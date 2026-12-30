@@ -70,6 +70,7 @@ export function TourPage() {
           <li><Link to={`${project}/compare?baseline=${tour.agent.good}&candidate=${tour.agent.weak}`}>An agent that works in several steps</Link>, and the step where each failure happened</li>
           <li><Link to={`${project}/traces`}>Traces</Link>, with every step the app took for an answer</li>
           <li><Link to={`${project}/datasets`}>The test questions</Link>, all made up for this demo</li>
+          <li><a href="https://github.com/ShailPatel36/evalforge">The code on GitHub</a>, with how it is built and how to run it</li>
         </ul>
       </Part>
       {tour.real && <RealSample sample={tour.real} />}

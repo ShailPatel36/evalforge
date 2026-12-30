@@ -25,6 +25,7 @@ it('tells the story in three steps, with numbers from the saved runs', async () 
   expect(steps[1]).toHaveTextContent(`in ${search.failed} of ${search.passed + search.failed}`)
   expect(within(steps[0]!).getByRole('link')).toHaveAttribute('href', `/p/${tour.project}/compare?baseline=${tour.good}&candidate=${tour.weak}`)
   expect(within(steps[2]!).getAllByRole('link')).toHaveLength(2)
+  expect(screen.getByRole('link', { name: 'The code on GitHub' })).toHaveAttribute('href', 'https://github.com/ShailPatel36/evalforge')
 })
 
 it('says what is simulated, and what the real sample does not show', async () => {
