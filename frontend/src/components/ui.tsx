@@ -75,7 +75,7 @@ export function fieldError(error: Error | null, field: string) {
 export const Missing = ({ what }: { what: string }) => (
   <>
     <PageHeading title={`${what} not found`} />
-    <p>The address may be wrong, or your key may not have access to it.</p>
+    <p>{import.meta.env.MODE === 'demo' ? 'The address may be wrong, or it may not be in the saved demo.' : 'The address may be wrong, or your key may not have access to it.'}</p>
   </>
 )
 export const isMissing = (error: Error | null) =>

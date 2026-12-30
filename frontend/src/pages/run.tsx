@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import type { Schema } from '../api/client'
 import { useApi, useProject } from '../api/queries'
 import { CASE_FILTERS, finished, isActive, provenance, readFilters, useRun, useRunCases, type CaseFilters, type Run } from '../api/runs'
@@ -292,6 +292,12 @@ export function RunPage() {
   const ended = run !== undefined && !isActive(run)
   const decisions = useDecisions(run, ended)
   const decision = decisions.data?.items.find((d) => d.id === shownId) ?? decisions.data?.items[0]
+  // For a link from another page to "#gate" or "#cases": when the browser looked, that part was not there yet.
+  const { hash } = useLocation()
+  const settled = !ended || !decisions.isPending
+  useEffect(() => {
+    if (run?.id && settled && hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [run?.id, settled, hash])
   if (!run) {
     if (isMissing(loaded.error)) return <Missing what="Run" />
     return loaded.error ? <ErrorNotice error={loaded.error} onRetry={() => loaded.refetch()} /> : <Loading what="the run" />

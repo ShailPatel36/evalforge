@@ -24,6 +24,7 @@ import { RunCasePage } from './pages/run-case'
 import { RunsPage } from './pages/runs'
 import { SettingsPage } from './pages/settings'
 import { SignInPage } from './pages/sign-in'
+import { TourPage } from './pages/tour'
 import { TracePage } from './pages/trace'
 import { TracesPage } from './pages/traces'
 
@@ -45,17 +46,21 @@ function Home() {
   return <Navigate replace to={project ? `/p/${project.id}/runs` : '/projects'} />
 }
 
+/** The public demo opens with a tour, because its visitors have no project of their own. */
+const Start = () => (import.meta.env.MODE === 'demo' ? <AppShell><TourPage /></AppShell> : <Home />)
+
 const NotFound = ({ what }: { what: string }) => <AppShell><Missing what={what} /></AppShell>
 
 function ProjectLayout() {
   const { projectId = '' } = useParams()
   const session = useSignedIn()
-  const loaded = useGet('/projects/{project_id}', { path: { project_id: projectId } }, { enabled: session.admin })
+  const many = session.admin || import.meta.env.MODE === 'demo' // the demo holds more than one project
+  const loaded = useGet('/projects/{project_id}', { path: { project_id: projectId } }, { enabled: many })
   const own = session.project?.id === projectId ? session.project : null
-  const project = session.admin ? loaded.data : own
+  const project = many ? loaded.data : own
   if (!project) {
     const status = loaded.error instanceof ApiError ? loaded.error.status : null
-    if (!session.admin || status === 404 || status === 422) return <NotFound what="Project" />
+    if (!many || status === 404 || status === 422) return <NotFound what="Project" />
     if (loaded.error)
       return <AppShell><ErrorNotice error={loaded.error} onRetry={() => loaded.refetch()} /></AppShell>
     return <AppShell><Loading what="the project" /></AppShell>
@@ -69,7 +74,7 @@ function ProjectLayout() {
 }
 
 function Projects() {
-  return useSignedIn().admin ? <AppShell><ProjectsPage /></AppShell> : <Home />
+  return useSignedIn().admin ? <AppShell><ProjectsPage /></AppShell> : <Start />
 }
 
 /** Shown if a page itself breaks, instead of a blank screen. */
@@ -93,7 +98,7 @@ export const routes: RouteObject[] = [
       {
         element: <SignedIn />,
         children: [
-          { path: '/', element: <Home /> },
+          { path: '/', element: <Start /> },
           { path: '/projects', element: <Projects /> },
           {
             path: '/p/:projectId',

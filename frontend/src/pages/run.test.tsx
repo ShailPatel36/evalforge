@@ -251,3 +251,10 @@ test('overrides show beside the pass rate, which stays', async () => {
   expect(screen.getByText(/The release gate uses the original results/)).toBeVisible()
   expect(row('^Regular expression')).not.toHaveTextContent('override')
 })
+
+test.each(['gate', 'cases'])('a link to #%s goes there once the page has loaded', async (part) => {
+  const scrolled = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+  setup()
+  open(`/p/p1/runs/r1#${part}`)
+  await waitFor(() => expect(scrolled.mock.contexts.map((x) => (x as HTMLElement).id)).toEqual([part]))
+})

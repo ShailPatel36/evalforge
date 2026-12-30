@@ -128,7 +128,7 @@ export function GatePanel({ run, decisions, shown, onShow }: {
   const [checking, setChecking] = useState(false)
   const items = decisions.data?.items
   return (
-    <Part title="Release gate">
+    <Part title="Release gate" anchor="gate">
       {decisions.isPending && <Loading what="release decisions" />}
       {decisions.error && <ErrorNotice error={decisions.error} onRetry={() => decisions.refetch()} />}
       {items?.length === 0 && <p>This run has not been checked against a release policy.</p>}

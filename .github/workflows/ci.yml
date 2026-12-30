@@ -40,6 +40,8 @@ jobs:
       # The types the pages rely on must match the API as it is now.
       - run: npm run types && git diff --exit-code src/api/schema.d.ts
       - run: npm run lint && npm run typecheck && npm test && npm run build
+      # The normal build must not carry the public demo or its saved data.
+      - run: "! grep -rlE 'recordedFetch|demo-data|Saved demo' dist"
 
   # The release gate itself: the weak assistant must be blocked and the repaired one must pass.
   # Then the whole story in a real browser, causes, reviews and proposals included, with an accessibility scan.
@@ -61,6 +63,9 @@ jobs:
       - run: npm run e2e
         working-directory: frontend
         env: { EVALFORGE_API_URL: "http://127.0.0.1:8020" }
+      # The public demo, as plain files and without any server of ours. Nothing is published here.
+      - run: npm run build:demo && npm run e2e:demo
+        working-directory: frontend
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: playwright-report, path: frontend/playwright-report, if-no-files-found: ignore }

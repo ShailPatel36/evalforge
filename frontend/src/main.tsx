@@ -6,5 +6,5 @@ import { App } from './App'
 import { routes } from './router'
 import './styles.css'
 
-const router = createBrowserRouter(routes, { basename: '/app' })
+const router = createBrowserRouter(routes, { basename: import.meta.env.BASE_URL.replace(/\/$/, '') })
 createRoot(document.getElementById('root')!).render(<StrictMode><App router={router} /></StrictMode>)

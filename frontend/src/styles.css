@@ -54,6 +54,18 @@ main { padding: 1.5rem; max-width: 84rem; margin: 0 auto; display: grid; gap: 1.
 .sign-in { max-width: 30rem; padding-top: 12vh; }
 .sign-in h1 { font-size: 2.25rem; }
 
+/* The public demo */
+.saved { max-width: none; margin: 0 -1.5rem; padding: 0.35rem 1.5rem; background: var(--ground); border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 0.9375rem; }
+.tour { display: grid; gap: 1.5rem; max-width: 52rem; padding-top: 1rem; }
+.tour h1 { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.5rem); line-height: 1.15; max-width: 20ch; text-wrap: balance; }
+.lead { font-size: 1.25rem; }
+.steps { list-style: none; padding: 0; counter-reset: step; border-top: 1px solid var(--line); }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.4rem 0.5rem; padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
+.steps li::before { content: counter(step); grid-row: span 3; font-size: 1.75rem; line-height: 1; font-weight: 700; color: var(--quiet); }
+.steps li > * { grid-column: 2; }
+.step-links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.4rem; }
+.tour .notice { max-width: none; }
+
 /* Controls */
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); padding: 0.4rem 0.9rem; cursor: pointer; min-height: 2.5rem; }
@@ -226,6 +238,7 @@ kbd { margin-left: auto; font: inherit; font-size: 0.875rem; font-weight: 400; c
   .stack .reason, .stack .number { grid-column: 1 / -1; min-width: 0; }
   main { padding: 1rem; }
   .top { padding: 0 1rem; }
+  .saved { margin: 0 -1rem; padding-inline: 1rem; }
   .page-heading > .actions, .page-heading > button { margin-left: 0; }
   .filters .field { width: 100%; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
