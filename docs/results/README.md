@@ -4,8 +4,9 @@ Two versions of the demo app wrote answers to the same 10 made-up questions with
 `gemini-3.5-flash-lite` judged them, on the free tier. The good version searches whole articles and is told to use only
 what it found. The weak version searches titles only and is told to be reassuring. Each version ran once.
 
-**10 questions are few.** These numbers show how the parts work together. They do not measure Gemini, and nobody has
-checked this judge against people yet.
+**10 questions are few.** These numbers show how the parts work together. They do not measure Gemini. This
+judge was compared with one person once, on other answers, and that was not good enough to rely on: see
+[the calibration](../PROGRESS.md).
 
 | Check | Good | Weak | Change (95% interval) | Verdict |
 |---|---|---|---|---|

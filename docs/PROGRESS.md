@@ -212,8 +212,22 @@ ones. All are fixed. The faults in the code each got a test that failed first:
 - A cause is worked out from the checks that ran. Without a search check, the page says that a failed search cannot be
   ruled out.
 
+## Phase 4: showing it (built locally 2026-12-29, not published)
+
+Done: a view-only demo made of plain files, its first page, pictures, the [architecture](ARCHITECTURE.md), the
+[API step by step](API.md), a [five-minute demo script](DEMO.md) and a licence.
+
+- **Where its data comes from:** `demo/record_demo.py` saved the replies of a new stack after both demo scripts, and of
+  the small Gemini sample. The recording stops if it meets a key, an email address or a user's folder.
+- **It stays true:** tests compare every saved reply with the API's current format, 16 filter combinations with the real
+  API's replies, and the numbers in the README and the demo script with the saved data.
+- **Left out on purpose:** the ratings of the first calibration, and the reports of the Gemini runs, which quote it
+  without its explanation.
+- **Tests:** 680 backend, 220 dashboard, 79 browser and 32 demo tests passed on a development laptop. The demo tests also
+  check that it asks no other host for anything, offers nothing to change, and has no axe violations.
+- **Not tested:** a published copy, a phone in the hand, and browsers other than Chromium.
+
 ## Next
 
+- Phase 4: an independent review, then publishing, each only after a separate yes
 - Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): a second calibration round
-- [Phase 4](superpowers/plans/2026-12-28-phase-4-showcase.md), not started: public view-only demo, pictures, diagram,
-  demo script

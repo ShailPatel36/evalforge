@@ -1,12 +1,40 @@
 # EvalForge
 
-EvalForge tests AI applications before you release them. It runs the same cases against your current version
-and a new one, explains every failure, and blocks the release when quality drops.
+EvalForge tests AI apps before release and blocks the versions that got worse.
 
-**Status:** the engine, HTTP API, command line and dashboard work. This is a portfolio project and is not claimed
-to be production-ready.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.png">
+  <img src="docs/images/comparison-light.png" width="1280" alt="Comparison of two versions of a support assistant on 100 questions, marked as simulated. Correct answers fell from 99 of 100 to 48 of 100, a change of -51 points with a 95% interval from -60 to -41. The verdict is Regressed.">
+</picture>
 
-## See it work
+It asks the old and the new version the same questions, finds what got worse and why, and gives CI a clear yes or no.
+This is a portfolio project. It is tested, but it is not claimed to be ready for production.
+
+## What it found
+
+A made-up shop has a support assistant. The *weak* version searches only the titles of the help articles, invents
+promises and looks up wrong orders. The *fixed* version has those faults repaired. All three got the same 100 questions:
+
+| Version | Correct | Every claim supported | Right article found | Release gate |
+|---|---|---|---|---|
+| good | 99 of 100 | 100 of 100 | 73 of 73 | the baseline |
+| weak | 48 of 100 | 65 of 100 | 27 of 73 | **blocked** |
+| fixed | 99 of 100 | 100 of 100 | 73 of 73 | passed |
+
+**The answers and the judge behind these numbers are simulated**, so that anyone can run this without a key. The
+assistant copies sentences instead of writing them, its timings and token counts are made up, and the judge is a
+word-overlap rule. The search, the tools, the scoring, the statistics and the gate are real code. So the numbers show that
+the tool finds real faults, not how good any model is.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/failed-case-dark.png">
+  <img src="docs/images/failed-case-light.png" width="1280" alt="One failed case, marked as simulated. The question is what express delivery costs. The app promised free express delivery for life. Two causes are named: the right document was not found, and a claim has no support.">
+</picture>
+
+A small sample with the real Gemini, 10 questions, is in [docs/results](docs/results/README.md). Gemini as a judge has
+been compared with one person once, and the result was [not good enough to rely on](docs/PROGRESS.md).
+
+## Run it yourself
 
 You need Docker and Python 3.12. No API key is needed: everything runs offline.
 
@@ -17,24 +45,36 @@ pip install -r backend/requirements.lock && pip install --no-deps -e backend
 python demo/run_demo.py
 ```
 
-The demo runs a customer-support assistant for a made-up shop on 100 cases, in three versions:
+The gate should end with exit code 1 for the weak version and 0 for the fixed one. Reports are written to `reports/`.
+`python demo/run_agent_demo.py` adds an agent that works in several steps, and names the step where each failure happened.
 
-| Version | What it is | Release gate |
-|---|---|---|
-| good | The baseline | |
-| weak | Searches titles only, invents promises, looks up the wrong orders | FAIL, exit code 1 |
-| fixed | The same candidate with those faults repaired | PASS, exit code 0 |
+To see it in a browser, open http://127.0.0.1:8020/app/ and sign in with `local-dev-admin-key`, or with your own
+`EVALFORGE_ADMIN_KEY` if you set one.
 
-`python demo/run_agent_demo.py` adds an agent that works in several steps, once good and once weak, and names the step
-where each failure happened.
+**More to read:** [how it is built](docs/ARCHITECTURE.md), [the API step by step](docs/API.md),
+[a five-minute demo script](docs/DEMO.md), [your own checks](docs/CUSTOM_EVALUATORS.md) and
+[what was measured](docs/PROGRESS.md).
 
-Reports are written to `reports/`. To see the same story in a browser, open http://127.0.0.1:8020/app/ and sign in with
-`local-dev-admin-key`, or with your own `EVALFORGE_ADMIN_KEY` if you set one. Measured numbers are in [docs/PROGRESS.md](docs/PROGRESS.md).
+## Test your own app
 
-**What is real and what is simulated.** Search, tools, scoring, statistics and the gate are real code. Offline,
-the assistant copies sentences instead of generating them, its timings and token counts are made up, and the
-"judge" is a word-overlap rule. All of that is labelled *simulated* in the database and in every report. It shows
-that the tool works, not how good any model is.
+1. In the dashboard, create a project, then a key with Read and Write under its Settings. The API can do the same:
+   http://127.0.0.1:8020/docs.
+2. Give your app an endpoint that takes `{"case_id", "input", "metadata"}` and returns at least `{"output": "..."}`.
+   It can also return `retrieved`, `tool_calls`, `input_tokens`, `output_tokens`, `model` and `spans`.
+3. Copy `.env.example` to `.env`. Set `EVALFORGE_REST_ALLOWED_HOSTS=["host.docker.internal"]` to reach an app on your
+   own computer, and `MY_APP_TOKEN` if your app needs a bearer token. Then run `docker compose up -d` again.
+4. Write a config like [demo/configs/good.json](demo/configs/good.json) with
+   `"adapter": {"type": "rest", "url": "...", "auth_env": "MY_APP_TOKEN"}`.
+5. Use the command line, in CI or by hand:
+
+```bash
+export EVALFORGE_API_KEY=ef_...
+VERSION=$(evalforge import cases.jsonl --dataset support)
+RUN=$(evalforge run --config candidate.json --dataset-version $VERSION --wait)
+evalforge gate --candidate $RUN --baseline $BASELINE --policy policy.json --report report.md
+```
+
+`gate` exits 0 for pass, 1 for fail and 2 for any other problem, so an outage never looks like a verdict.
 
 ## The dashboard
 
@@ -57,29 +97,23 @@ Everything the command line does can be done and understood in the browser:
 - **Datasets, configurations and policies:** import with a check of every row, publish, and save new versions.
 - **Settings** (admin key only): project keys and archiving.
 
+<details>
+<summary>Two more pictures: why cases failed, and the blocked release</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/causes-dark.png">
+  <img src="docs/images/causes-light.png" width="1280" alt="Why 61 of 100 cases failed, from the simulated demo: right document not found in 46, claim without support in 35, wrong tool use in 5, wrong result with no earlier cause in 1.">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/gate-dark.png">
+  <img src="docs/images/gate-light.png" width="1280" alt="The release gate, marked as simulated, blocks the weak version. 5 of 14 checks fail, among them correctness at 48% with a limit of 85%, and 9 critical cases that did not pass.">
+</picture>
+
+</details>
+
 A project key opens one project; the admin key opens all. The key is exchanged for a 12-hour session cookie that page
 scripts cannot read.
-
-## Test your own app
-
-1. In the dashboard, create a project, then a key with Read and Write under its Settings. The API can do the same:
-   http://127.0.0.1:8020/docs.
-2. Give your app an endpoint that takes `{"case_id", "input", "metadata"}` and returns at least `{"output": "..."}`.
-   It can also return `retrieved`, `tool_calls`, `input_tokens`, `output_tokens`, `model` and `spans`.
-3. Copy `.env.example` to `.env`. Set `EVALFORGE_REST_ALLOWED_HOSTS=["host.docker.internal"]` to reach an app on your
-   own computer, and `MY_APP_TOKEN` if your app needs a bearer token. Then run `docker compose up -d` again.
-4. Write a config like [demo/configs/good.json](demo/configs/good.json) with
-   `"adapter": {"type": "rest", "url": "...", "auth_env": "MY_APP_TOKEN"}`.
-5. Use the command line, in CI or by hand:
-
-```bash
-export EVALFORGE_API_KEY=ef_...
-VERSION=$(evalforge import cases.jsonl --dataset support)
-RUN=$(evalforge run --config candidate.json --dataset-version $VERSION --wait)
-evalforge gate --candidate $RUN --baseline $BASELINE --policy policy.json --report report.md
-```
-
-`gate` exits 0 for pass, 1 for fail and 2 for any other problem, so an outage never looks like a verdict.
 
 ## How it scores
 
@@ -105,7 +139,7 @@ Set `EVALFORGE_LLM_PROVIDER=gemini` and `GOOGLE_API_KEY` in `.env`, and set `EVA
 `EVALFORGE_LLM_RPD` to the limits shown at https://aistudio.google.com/rate-limit. A run stops when the daily limit is
 reached and keeps what it has. Google may use free-tier content to improve its products, so send synthetic data only.
 
-## Safety choices and their limits
+## Limits and safety
 
 - Keys are stored hashed and work in one project. Another project's data looks like it does not exist.
 - Secrets, emails, phone numbers and card numbers are removed before traces are saved. This is pattern matching: it
@@ -146,4 +180,20 @@ python demo/run_agent_demo.py --ids reports/demo-ids.json
 docker compose down -v
 ```
 
-Design and plan: [docs/superpowers](docs/superpowers).
+**The public demo** is the same dashboard on saved replies, as plain files without a server:
+
+```bash
+cd frontend && npm ci
+npm run build:demo && npm run demo                  # http://127.0.0.1:8023/evalforge/
+npm run e2e:demo                                    # its browser tests
+npm run screenshots                                 # the pictures above
+```
+
+After a change of the API, record it again: load both demos into a new stack as above, then run
+`python demo/record_demo.py --api http://127.0.0.1:8021`. It reads only, and stops if anything looks private.
+
+Design and plans: [docs/superpowers](docs/superpowers).
+
+## Licence
+
+[MIT](LICENSE). The dashboard's build comes with the licences of the packages and the font in it, in `licenses.md`.
