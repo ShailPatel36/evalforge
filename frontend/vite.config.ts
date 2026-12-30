@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => ({
   base: mode === 'demo' ? (process.env.EVALFORGE_DEMO_BASE ?? '/evalforge/') : '/app/',
   plugins: [react(), ...(mode === 'demo' ? [publicDemo] : [])],
   build: {
+    license: { fileName: 'licenses.md' }, // of the packages that end up in the build
     assetsInlineLimit: 0, // the page's security policy allows files from this origin only
     outDir: mode === 'demo' ? 'dist-demo' : 'dist',
   },

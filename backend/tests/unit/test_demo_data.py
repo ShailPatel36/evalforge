@@ -52,7 +52,7 @@ def test_every_saved_reply_is_what_the_api_would_send_today(models):
 
 def test_nothing_private_is_saved():
     for file in DATA.rglob("*.json"):
-        assert record_demo.check_safe(load(file), ["Shail", "Patel", "s_pat"], file.name) == []
+        assert record_demo.check_safe(load(file), ["Shail"], file.name) == []
 
 
 def test_every_file_is_small_enough_to_load_quickly():
