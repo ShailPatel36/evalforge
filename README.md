@@ -2,6 +2,8 @@
 
 EvalForge tests AI apps before release and blocks the versions that got worse.
 
+**[Open the demo](https://shailpatel36.github.io/evalforge/)**: a saved copy to click through, with nothing to install.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/comparison-dark.png">
   <img src="docs/images/comparison-light.png" width="1280" alt="Comparison of two versions of a support assistant on 100 questions, marked as simulated. Correct answers fell from 99 of 100 to 48 of 100, a change of -51 points with a 95% interval from -60 to -41. The verdict is Regressed.">
@@ -190,6 +192,8 @@ npm run build:demo && npm run demo                  # http://127.0.0.1:8023/eval
 npm run e2e:demo                                    # its browser tests
 npm run screenshots                                 # the pictures above
 ```
+
+It is published by hand, with the *demo* workflow on GitHub.
 
 After a change of the API, record it again: load both demos into a new stack as above, then run
 `python demo/record_demo.py --api http://127.0.0.1:8021`. It only reads, with a key that it makes and revokes, and stops

@@ -214,7 +214,7 @@ ones. All are fixed. The faults in the code each got a test that failed first:
 - A cause is worked out from the checks that ran. Without a search check, the page says that a failed search cannot be
   ruled out.
 
-## Phase 4: showing it (built locally 2026-12-29, not published)
+## Phase 4: showing it (published 2026-12-29)
 
 Done: a view-only demo made of plain files, its first page, pictures, the [architecture](ARCHITECTURE.md), the
 [API step by step](API.md), a [five-minute demo script](DEMO.md) and a licence.
@@ -228,7 +228,8 @@ Done: a view-only demo made of plain files, its first page, pictures, the [archi
   without its explanation.
 - **Tests:** 692 backend, 227 dashboard, 79 browser and 32 demo tests passed on a development laptop. The demo tests also
   check that it asks no other host for anything, offers nothing to change, and has no axe violations.
-- **Not tested:** a published copy, a phone in the hand, and browsers other than Chromium.
+- **Online:** https://shailpatel36.github.io/evalforge/. All 32 demo tests also passed against this address.
+- **Not tested:** a real phone, and browsers other than Chromium.
 
 ### Independent review of the demo and the documents
 
@@ -242,11 +243,8 @@ ones. The important ones are fixed, those in the code each with a test that fail
 - The recording did not stop for the author of an override, a field named like a secret, or a phone or card number, and
   its message could repeat a private field name.
 
-Two minor ones are open: a link to the code on the first page has to wait until the repository is public, and no test
-notices when the API changes inside free-form parts, such as a configuration's settings or a report's text.
+One minor one is open: no test notices when the API changes inside free-form parts, such as a configuration's settings or a report's text.
 
 ## Next
 
-- Phase 4: push, make the repository public and publish the demo, each only after a separate yes. The demo's first page
-  then gets a link to the code
 - Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): a second calibration round

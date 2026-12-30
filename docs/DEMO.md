@@ -9,7 +9,7 @@ For a screen share or a recording. All numbers come from the saved demo, and a t
 
 **Before you start**
 
-- Open the saved demo. On your own computer, with Node 22: `cd frontend && npm ci && npm run build:demo && npm run demo`, then
+- Open the saved demo: https://shailpatel36.github.io/evalforge/. Without the internet, on your own computer with Node 22: `cd frontend && npm ci && npm run build:demo && npm run demo`, then
   http://127.0.0.1:8023/evalforge/.
 - Make the window about 1280 pixels wide and close other tabs.
 - Say early that the answers and the judge are simulated. It is on the first page; do not let anyone find out later.
