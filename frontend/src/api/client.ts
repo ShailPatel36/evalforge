@@ -54,23 +54,28 @@ async function problem(response: Response) {
   }
 }
 
+/** The public demo has no server: saved replies answer instead. The normal build leaves that code out. */
+const send: typeof fetch = import.meta.env.MODE === 'demo'
+  ? async (input, init) => (await import('./recorded')).recordedFetch(String(input), init)
+  : (input, init) => fetch(input, init)
+
 /** Calls the API with the session cookie. The key itself is never held by the page. */
 export function createApi(projectId?: string) {
   async function request(method: Method, path: string, options: Options<never, never> = {}) {
     const { path: params, query, body, headers } = options as Options<keyof paths, Method>
-    const json = body !== undefined && !(body instanceof FormData)
+    const isJson = body !== undefined && !(body instanceof FormData)
     let response: Response
     try {
-      response = await fetch(address(path, params, query), {
+      response = await send(address(path, params, query), {
         method: method.toUpperCase(),
         credentials: 'same-origin',
         headers: {
           'X-EvalForge': 'dashboard',
           ...(projectId ? { 'X-Project-Id': projectId } : {}),
-          ...(json ? { 'Content-Type': 'application/json' } : {}),
+          ...(isJson ? { 'Content-Type': 'application/json' } : {}),
           ...headers,
         },
-        body: json ? JSON.stringify(body) : (body as FormData | undefined),
+        body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
       })
     } catch {
       throw new ApiError(0, 'unreachable', UNREACHABLE)
@@ -78,13 +83,13 @@ export function createApi(projectId?: string) {
     if (!response.ok) throw await problem(response)
     return response
   }
-  async function send(method: Method, path: string, options?: Options<never, never>) {
+  async function json(method: Method, path: string, options?: Options<never, never>) {
     const response = await request(method, path, options)
     return response.status === 204 ? undefined : response.json()
   }
   return {
     get: <P extends PathsWith<'get'>>(path: P, options?: Options<P, 'get'>): Promise<Reply<P, 'get'>> =>
-      send('get', path, options as never),
+      json('get', path, options as never),
     /** A file, with the name the server gave it. */
     download: async <P extends PathsWith<'get'>>(path: P, options?: Options<P, 'get'>) => {
       const response = await request('get', path, options as never)
@@ -92,8 +97,8 @@ export function createApi(projectId?: string) {
       return { blob: await response.blob(), name }
     },
     post: <P extends PathsWith<'post'>>(path: P, options?: Options<P, 'post'>): Promise<Reply<P, 'post'>> =>
-      send('post', path, options as never),
+      json('post', path, options as never),
     del: <P extends PathsWith<'delete'>>(path: P, options?: Options<P, 'delete'>): Promise<Reply<P, 'delete'>> =>
-      send('delete', path, options as never),
+      json('delete', path, options as never),
   }
 }
