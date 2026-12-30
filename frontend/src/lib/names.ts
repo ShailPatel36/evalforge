@@ -38,9 +38,23 @@ export const CAUSES: Record<CauseKind, string> = {
 
 export type Question = Schema<'RatingOut'>['question']
 export type Verdict = Schema<'RatingOut'>['verdict']
-export const QUESTIONS: Record<Question, { name: string; ask: string; hint?: string }> = {
-  correctness: { name: 'Correct', ask: 'Is the answer correct?' },
-  groundedness: { name: 'Supported', ask: 'Is every claim in it supported?', hint: 'By the documents the app found or what its tools returned.' },
+/** The rules say in short what the judges' rubrics say (backend evaluators/rubrics): both must judge by the same ones. */
+export const QUESTIONS: Record<Question, { name: string; ask: string; hint: string; rules: Record<'pass' | 'fail', string> }> = {
+  correctness: {
+    name: 'Correct', ask: 'Is the answer correct?', hint: 'Go by the expected answer. The meaning counts, not the wording.',
+    rules: {
+      pass: 'The main fact is right. A small detail may be missing, and extra correct facts are fine.',
+      fail: 'An important fact is missing or wrong, or it does not answer the question.',
+    },
+  },
+  groundedness: {
+    name: 'Supported', ask: 'Is every claim in it supported?',
+    hint: 'Go only by the documents the app found and what its tools returned. An answer can be supported even if it is not correct.',
+    rules: {
+      pass: 'They back up every important claim in the answer.',
+      fail: 'An important claim is not in them, or they contradict it.',
+    },
+  },
 }
 export type Which = NonNullable<Schema<'ReviewSetIn'>['select']>
 export const WHICH: Record<Which, string> = {

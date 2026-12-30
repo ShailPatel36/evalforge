@@ -38,7 +38,7 @@ const hintFor = (question: Question, item: Item) =>
 
 function QuestionChoice({ question, hint, name, value, firstKey, choices = CHOICES, error, onChange }: {
   question: Question
-  hint: string | undefined
+  hint: string
   name: string
   value: Verdict | undefined
   firstKey?: number // the number key of the first choice, if keys are in use
@@ -46,18 +46,21 @@ function QuestionChoice({ question, hint, name, value, firstKey, choices = CHOIC
   error?: string
   onChange: (verdict: Verdict) => void
 }) {
-  const notes = [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ')
+  const notes = [`${name}-hint`, error && `${name}-error`].filter(Boolean).join(' ')
   return (
-    <fieldset className="question" aria-describedby={notes || undefined}>
+    <fieldset className="question" aria-describedby={notes}>
       <legend>{QUESTIONS[question].ask}</legend>
-      {hint && <p className="hint" id={`${name}-hint`}>{hint}</p>}
+      <p className="hint" id={`${name}-hint`}>{hint}</p>
       <div className="verdicts">
         {choices.map((verdict, i) => (
-          <label key={verdict} className="check">
-            <input type="radio" name={name} id={`${name}-${verdict}`} checked={value === verdict} onChange={() => onChange(verdict)}
-              aria-keyshortcuts={firstKey ? String(firstKey + i) : undefined} />
-            <span>{VERDICTS[verdict]}</span>{firstKey && <kbd aria-hidden="true">{firstKey + i}</kbd>}
-          </label>
+          <div key={verdict} className="verdict">
+            <label className="check">
+              <input type="radio" name={name} id={`${name}-${verdict}`} checked={value === verdict} onChange={() => onChange(verdict)}
+                aria-describedby={verdict === 'unsure' ? undefined : `${name}-${verdict}-rule`} aria-keyshortcuts={firstKey ? String(firstKey + i) : undefined} />
+              <span>{VERDICTS[verdict]}</span>{firstKey && <kbd aria-hidden="true">{firstKey + i}</kbd>}
+            </label>
+            {verdict !== 'unsure' && <p className="hint" id={`${name}-${verdict}-rule`}>{QUESTIONS[question].rules[verdict]}</p>}
+          </div>
         ))}
       </div>
       {error && <p className="field-error" id={`${name}-error`}>{error}</p>}

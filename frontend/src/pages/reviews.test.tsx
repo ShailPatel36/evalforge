@@ -284,3 +284,16 @@ test('if the app found nothing, support is judged by the right documents, as the
   expect(supported().getByText('The app found no documents, so go by the documents that hold the right answer, or by what its tools returned.')).toBeVisible()
   expect(screen.getByText('Refunds take 5 working days.')).toBeVisible()
 })
+
+test('says when to choose yes and when no, by the rules the judges follow', async () => {
+  setup()
+  open(`${RATE}/i2?as=Ann`)
+  await answerShown(2)
+  expect(correct().getByText('Go by the expected answer. The meaning counts, not the wording.')).toBeVisible()
+  expect(correct().getByRole('radio', { name: 'Yes' })).toHaveAccessibleDescription(/A small detail may be missing, and extra correct facts are fine/)
+  expect(correct().getByRole('radio', { name: 'No' })).toHaveAccessibleDescription(/An important fact is missing or wrong/)
+  expect(supported().getByText(/Go only by the documents the app found and what its tools returned.*even if it is not correct/)).toBeVisible()
+  expect(supported().getByRole('radio', { name: 'Yes' })).toHaveAccessibleDescription(/every important claim/)
+  expect(supported().getByRole('radio', { name: 'No' })).toHaveAccessibleDescription(/contradict/)
+  expect(supported().getByRole('radio', { name: /Cannot tell/ })).toBeVisible()
+})

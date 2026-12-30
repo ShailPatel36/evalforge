@@ -123,10 +123,15 @@ rules, not by Gemini.
 - No answer was rated as supported. Yet in 35 of the 47 answers every sentence stands word for word in the documents or
   tool results shown beside it. So the low agreement on this question cannot be blamed on the judge.
 - In 11 answers rated as not correct, the expected answer is there word for word, mostly with an extra sentence. The
-  judge's rubric allows extra correct detail; the rating page does not tell the reviewer so.
+  judge's rubric allows extra correct detail; the rating page did not tell the reviewer so.
 - The whole round took 13 minutes. A second, slower round is needed before anyone relies on these judges.
 - The simulated judge was not compared with these ratings.
 - The ratings themselves are not in the repository, so these numbers cannot be recalculated from it.
+
+**Second round: prepared, not rated yet.** The rating page now shows, beside each choice, the same rules that the judge
+gets, and it says that an answer can be supported without being correct. The round uses the same 47 answers in a new
+order, and the verdicts Gemini gave in the first round, so it needs no new calls. That makes it weaker evidence than new
+answers would be: the same person has rated these before and could see the first comparison. Both rounds stay reported.
 
 The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
 

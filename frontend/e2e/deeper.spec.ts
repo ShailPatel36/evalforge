@@ -30,7 +30,13 @@ test('a failure is understood, proposed as a test case and approved into a draft
   await expect(page.getByText(/^Approved by Test person/)).toBeVisible()
   await page.getByRole('main').getByRole('link', { name: /^support v\d+$/ }).click()
   await expect(page.getByText('Draft', { exact: true })).toBeVisible()
-  while (await page.getByRole('button', { name: 'Show more' }).isVisible()) await page.getByRole('button', { name: 'Show more' }).click()
+  const more = page.getByRole('button', { name: 'Show more' })
+  const rows = page.getByRole('row')
+  while (await more.isVisible()) {
+    const before = await rows.count()
+    await more.click()
+    await expect.poll(() => rows.count()).toBeGreaterThan(before) // on the last page the button goes away
+  }
   const added = page.getByRole('row', { name: new RegExp(id) })
   await added.getByRole('link', { name: 'Made from a trace' }).click()
   await expect(page.getByRole('link', { name: 'Make this a test case' })).toBeVisible()
