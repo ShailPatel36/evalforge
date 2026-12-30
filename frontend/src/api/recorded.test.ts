@@ -76,3 +76,16 @@ it('says so when a report was not saved', async () => {
   const { status, body } = await ask(`/runs/${tour.real.good}/export?format=json`, { headers: { 'X-Project-Id': tour.real.project } })
   expect([status, body.error.message]).toEqual([404, 'The reports of this run are not in the saved demo.'])
 })
+
+it('refuses filters that the API refuses', async () => {
+  const cases = `/runs/${tour.weak}/cases`
+  for (const path of [
+    `${cases}?evaluator=bogus&result=missing`, `${cases}?evaluator=judge_correctness`, `${cases}?result=fail`,
+    `${cases}?status=bogus`, `${cases}?cause=bogus`, '/runs?status=bogus', '/traces?status=bogus',
+  ])
+    expect(await ask(path), path).toMatchObject({ status: 422, body: { error: { code: 'invalid_input' } } })
+})
+
+it('takes an ID in capital letters, as the API does', async () => {
+  expect((await ask(`/runs/${tour.weak.toUpperCase()}`)).status).toBe(200)
+})

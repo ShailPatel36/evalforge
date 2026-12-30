@@ -41,7 +41,7 @@ jobs:
       - run: npm run types && git diff --exit-code src/api/schema.d.ts
       - run: npm run lint && npm run typecheck && npm test && npm run build
       # The normal build must not carry the public demo or its saved data.
-      - run: "! grep -rlE 'recordedFetch|demo-data|Saved demo' dist"
+      - run: "test -f dist/index.html && ! grep -rlE 'recordedFetch|demo-data|Saved demo|EvalForge demo' dist"
 
   # The release gate itself: the weak assistant must be blocked and the repaired one must pass.
   # Then the whole story in a real browser, causes, reviews and proposals included, with an accessibility scan.
@@ -68,7 +68,7 @@ jobs:
         working-directory: frontend
       - if: failure()
         uses: actions/upload-artifact@v7
-        with: { name: playwright-report, path: frontend/playwright-report, if-no-files-found: ignore }
+        with: { name: playwright-report, path: "frontend/playwright-report\nfrontend/test-results", if-no-files-found: ignore }
       - if: always()
         run: cat reports/*.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: failure()

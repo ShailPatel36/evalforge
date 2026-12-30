@@ -64,3 +64,16 @@ def test_links_to_files_and_headings_work(path):
         if anchor:
             titles = re.findall(r"^#+ (.+)$", target.read_text(encoding="utf-8"), re.M)
             assert anchor in {re.sub(r"[^\w\- ]", "", t.lower()).replace(" ", "-") for t in titles}
+
+
+def test_the_gemini_results_are_the_saved_ones():
+    real = TOUR["real"]
+    path = f"/comparisons?baseline={real['good']}&candidate={real['weak']}"
+    saved = json.loads((DATA / "replies.json").read_text(encoding="utf-8"))[real["project"]][path]
+    rows = [line.split("|")[1:-1] for line in text("docs/results/README.md").splitlines() if line[:1] == "|"]
+    table = {r[0].strip(): r[3].strip() for r in rows}
+    names = {"Correct, by the judge": "judge_correctness", "Right document found": "retrieval_recall"}
+    for title, name in names.items():
+        m = next(m for m in saved["metrics"] if m["name"] == name)
+        delta, low, high = (f"{m[k] * 100:.1f}".removesuffix(".0") for k in ("delta", "ci_low", "ci_high"))
+        assert table[title] == f"{float(delta):.0f} points ({low} to {'+' if m['ci_high'] > 0 else ''}{high})"

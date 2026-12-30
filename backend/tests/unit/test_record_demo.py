@@ -22,6 +22,7 @@ class FakeApi:
         self.sent = []
         self.output = "Points expire after 12 months."
         self.reviewers = []
+        self.overrides = []
         self.runs = [RUN]
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -76,7 +77,14 @@ class FakeApi:
             name = f'attachment; filename="run-r1.{query["format"]}"'
             return httpx.Response(200, text="report", headers={"Content-Disposition": name})
         if path.startswith("/run-cases/"):
-            return httpx.Response(200, json={"run_case_id": path[11:], "output": self.output})
+            return httpx.Response(
+                200,
+                json={
+                    "run_case_id": path[11:],
+                    "output": self.output,
+                    "results": [{"overrides": self.overrides}],
+                },
+            )
         return httpx.Response(200, json={"id": path.rpartition("/")[2], "name": "x"})
 
 
@@ -183,3 +191,82 @@ def test_reports_can_be_left_out(api, tmp_path):
     source = record_demo.Source("http://api.test", "admin-key-of-this-stack", "proj", ["r1"], exports=False)
     record_demo.record([source], tmp_path, {})
     assert not (tmp_path / "exports").exists()
+
+
+def test_the_author_of_an_override_stops_the_recording(api, tmp_path):
+    api.overrides = [{"author": "Robin Example", "reason": "Fine"}]
+    with pytest.raises(SystemExit) as stopped:
+        record(tmp_path / "out")
+    assert "Robin" not in str(stopped.value)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"password": "hunter2"},
+        {"a": [{"api_key": "abc123"}]},
+        "Call +1 212 555 0147",
+        "Card 4111 1111 1111 1111",
+    ],
+)
+def test_secret_fields_and_personal_numbers_are_found(bad):
+    assert record_demo.check_safe(bad) != []
+
+
+def test_ids_and_token_counts_are_no_secrets():
+    fine = {
+        "id": "41111111-1111-4111-8111-411111111111",
+        "input_tokens": 12,
+        "order": "ORD-1001",
+        "text": "score 0.8412666666666667",
+    }
+    assert record_demo.check_safe(fine) == []
+
+
+def test_the_place_of_a_finding_never_repeats_the_text():
+    found = record_demo.check_safe({"me@private-mail.com": {"x": "you@private-mail.com"}}, at="f")
+    assert len(found) == 2
+    assert "private-mail" not in " ".join(found)
+
+
+def saved_before(out, project="real"):
+    (out / "cases").mkdir(parents=True)
+    (out / "traces").mkdir()
+    replies = {"old": {}, project: {f"/projects/{project}": {"name": "Gemini"}}}
+    tour = {"project": "old", "real": {"project": project, "good": "g1", "weak": "w1"}}
+    (out / "replies.json").write_text(json.dumps(replies), encoding="utf-8")
+    (out / "meta.json").write_text(json.dumps({"tour": tour}), encoding="utf-8")
+    for folder in ("cases", "traces"):
+        for run in ("g1", "w1", "old"):
+            (out / folder / f"{run}.json").write_text("{}", encoding="utf-8")
+    return tour["real"]
+
+
+def test_the_gemini_sample_is_kept_when_only_the_demo_is_recorded_again(api, tmp_path):
+    out = tmp_path / "out"
+    real = saved_before(out)
+    sample, kept = record_demo.gemini_part(out)
+    assert sample == real
+    source = record_demo.Source("http://api.test", "admin-key-of-this-stack", "proj", ["r1"])
+    record_demo.record([source], out, {"tour": {}}, kept=kept)
+    assert set(json.loads((out / "replies.json").read_text(encoding="utf-8"))) == {"proj", "real"}
+    assert {f.name for f in (out / "cases").iterdir()} == {"r1.json", "g1.json", "w1.json"}
+
+
+def test_without_a_saved_gemini_sample_it_asks_for_one(tmp_path):
+    with pytest.raises(SystemExit, match="--real-ids"):
+        record_demo.gemini_part(tmp_path)
+
+
+def test_a_folder_that_holds_something_else_is_never_replaced(api, tmp_path):
+    (tmp_path / "letter.txt").write_text("mine", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        record(tmp_path)
+    assert (tmp_path / "letter.txt").exists()
+
+
+def test_projects_can_get_a_clearer_name(api, tmp_path):
+    source = record_demo.Source("http://api.test", "admin-key-of-this-stack", "proj", ["r1"])
+    record_demo.record([source], tmp_path, {}, names={"proj": "Support demo"})
+    saved = json.loads((tmp_path / "replies.json").read_text(encoding="utf-8"))["proj"]
+    assert saved["/projects/proj"]["name"] == "Support demo"

@@ -12,21 +12,23 @@ import shutil
 import subprocess
 import sys
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from evalforge.tracing.redact import has_secret
+from evalforge.tracing.redact import has_secret, redact_text
 
 ROOT = Path(__file__).resolve().parents[1]
 FORMATS = ("markdown", "json", "csv")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _SHOP = "security@example.com"  # the made-up shop's own address, on a domain nobody can own
+# IDs and long decimals can look like a card number by chance.
+_NUMBER = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b\d\.\d{6,}")
 _FOLDER = re.compile(r"[A-Za-z]:\\+Users\\|/(?:home|Users)/\w", re.IGNORECASE)
 
 
@@ -45,29 +47,34 @@ def client(url: str, key: str) -> httpx.Client:
     return httpx.Client(base_url=url, headers={"Authorization": f"Bearer {key}"}, timeout=60)
 
 
-def _texts(value: Any, at: str) -> Iterator[tuple[str, str]]:
-    if isinstance(value, dict):
-        for k, v in value.items():
-            yield f"{at} (a field name)", str(k)
-            yield from _texts(v, f"{at} > {k}")
-    elif isinstance(value, list):
-        for i, v in enumerate(value):
-            yield from _texts(v, f"{at} > {i}")
-    elif isinstance(value, str):
-        yield at, value
+def _kinds(text: str, private: Sequence[str]) -> list[str]:
+    kinds = []
+    if has_secret(text) or any(p in text for p in private):
+        kinds.append("a key, a password or a private name")
+    if any(e != _SHOP for e in _EMAIL.findall(text)):
+        kinds.append("an email address")
+    if _FOLDER.search(text):
+        kinds.append("a user's folder")
+    rest = _NUMBER.sub("", _EMAIL.sub("", text))
+    if not kinds and redact_text(rest) != rest:
+        kinds.append("a phone or card number")
+    return kinds
 
 
 def check_safe(value: Any, private: Sequence[str] = (), at: str = "") -> list[str]:
     """Where something private was found, and of what kind. The text itself is never repeated."""
-    found = []
-    for place, text in _texts(value, at):
-        if has_secret(text) or any(p in text for p in private):
-            found.append(f"{place}: a key, a password or a private name")
-        if any(e != _SHOP for e in _EMAIL.findall(text)):
-            found.append(f"{place}: an email address")
-        if _FOLDER.search(text):
-            found.append(f"{place}: a user's folder")
-    return found
+    if isinstance(value, dict):
+        found = []
+        for name, inner in value.items():
+            kinds = _kinds(str(name), private)
+            place = f"{at} > {'(hidden field name)' if kinds else name}"
+            if has_secret({name: None}):
+                kinds.append("a field for a secret")
+            found += [f"{place}: {kind}" for kind in kinds] + check_safe(inner, private, place)
+        return found
+    if isinstance(value, list):
+        return [f for i, inner in enumerate(value) for f in check_safe(inner, private, f"{at} > {i}")]
+    return [f"{at}: {kind}" for kind in _kinds(value, private)] if isinstance(value, str) else []
 
 
 def get(http: httpx.Client, path: str, **query: str) -> Any:
@@ -114,8 +121,11 @@ class Recorder:
             return dict(zip(ids, pool.map(lambda i: self.get(path + i), ids), strict=True))
 
     def names(self) -> list[str]:
-        """People named in reviews. Reviews are not saved, and their names must not appear elsewhere."""
-        return [name for s in self.whole("/review-sets")["items"] for name in s["reviewers"]]
+        """People named in reviews and overrides. Neither belongs in the demo, so a name stops the recording."""
+        reviewers = [name for s in self.whole("/review-sets")["items"] for name in s["reviewers"]]
+        cases = [c for name, file in self.files.items() if name.startswith("cases/") for c in file.values()]
+        overrides = [o for c in cases for r in c.get("results", []) for o in r.get("overrides", [])]
+        return reviewers + [o["author"] for o in overrides]
 
     def run(self, run_id: str) -> list[str]:
         self.keep(f"/runs/{run_id}")
@@ -170,15 +180,37 @@ class Recorder:
             self.replies[path] = {"items": [], "next_cursor": None}
 
 
+Saved = tuple[dict[str, Any], dict[str, Any]]  # replies of each project, and the other files
+
+
+def gemini_part(out: Path) -> tuple[dict[str, str], Saved]:
+    """The Gemini sample saved earlier. Its stack exists on one computer only, so it must not get lost."""
+
+    def load(name: str) -> Any:
+        return json.loads((out / name).read_text(encoding="utf-8"))
+
+    sample = load("meta.json")["tour"]["real"] if (out / "meta.json").exists() else None
+    if not sample:
+        sys.exit("No Gemini sample is saved yet. Add --real-ids reports/real-ids.json")
+    names = [f"{folder}/{sample[v]}.json" for folder in ("cases", "traces") for v in ("good", "weak")]
+    replies = {sample["project"]: load("replies.json")[sample["project"]]}
+    return sample, (replies, {name: load(name) for name in names})
+
+
 def record(
     sources: Sequence[Source],
     out: Path,
     meta: dict[str, Any],
     checks: Sequence[tuple[str, dict[str, str]]] = (),
+    kept: Saved = ({}, {}),
+    names: dict[str, str] | None = None,
 ) -> None:
-    """`checks` are filtered lists of the first project. The dashboard's tests hold their own filters against them."""
-    replies: dict[str, Any] = {}
-    files: dict[str, Any] = {}
+    """`checks` are filtered lists of the first project. The dashboard's tests hold their own filters against them.
+    `names` gives projects a name that a visitor understands."""
+    if out.exists() and any(out.iterdir()) and not (out / "meta.json").exists():
+        sys.exit(f"{out} holds something else. Nothing was changed.")
+    replies: dict[str, Any] = dict(kept[0])
+    files: dict[str, Any] = dict(kept[1])
     private: list[str] = []
     for source in sources:
         with client(source.api, source.admin_key) as admin:
@@ -204,6 +236,8 @@ def record(
             recorder.replies[project] = get(admin, project)
         replies[source.project_id] = recorder.replies
         files |= recorder.files
+    for project_id, name in (names or {}).items():
+        replies[project_id][f"/projects/{project_id}"]["name"] = name
     files |= {"replies.json": replies, "meta.json": meta}
 
     found = [problem for name, value in files.items() for problem in check_safe(value, private, name)]
@@ -222,7 +256,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ids", type=Path, default=ROOT / "reports" / "demo-ids.json")
     parser.add_argument("--api", default=os.environ.get("EVALFORGE_API_URL", "http://127.0.0.1:8021"))
-    parser.add_argument("--real-ids", type=Path, help="reports/real-ids.json, to add the Gemini sample")
+    parser.add_argument("--real-ids", type=Path, help="record the Gemini sample again too, from --real-api")
     parser.add_argument("--real-api", default="http://127.0.0.1:8022")
     parser.add_argument("--out", type=Path, default=ROOT / "frontend" / "demo-data")
     args = parser.parse_args()
@@ -232,17 +266,24 @@ def main() -> None:
     runs, agent = demo["runs"], demo["agent"]["runs"]
     sources = [Source(args.api, admin_key, demo["project_id"], [*runs.values(), *agent.values()])]
     tour: dict[str, Any] = {"project": demo["project_id"], **runs, "agent": agent, "real": None}
-    if args.real_ids:
+    kept: Saved = ({}, {})
+    if not args.real_ids:
+        tour["real"], kept = gemini_part(args.out)
+    else:
         real = json.loads(args.real_ids.read_text(encoding="utf-8"))
         sample = real["runs"]["sample"]
         # Its reports quote the first calibration round, which is no proof of anything. See docs/PROGRESS.md.
         sources.append(Source(args.real_api, admin_key, real["project_id"], list(sample.values()), False))
         tour["real"] = {"project": real["project_id"], **sample}
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True)
-    meta = {"recorded": datetime.now(UTC).date().isoformat(), "commit": commit.stdout.strip(), "tour": tour}
+    meta = {"recorded": datetime.now().date().isoformat(), "commit": commit.stdout.strip(), "tour": tour}
 
     cases = f"/runs/{runs['weak']}/cases"
     version = f"/dataset-versions/{demo['dataset_version_id']}/cases"
+    with client(args.api, admin_key) as admin:
+        admin.headers["X-Project-Id"] = demo["project_id"]
+        traces = whole(admin, "/traces")["items"]
+    names = {demo["project_id"]: "Support demo", tour["real"]["project"]: "Gemini sample"}
     record(sources, args.out, meta, [
         (cases, {}),
         (cases, {"tag": "critical"}),
@@ -251,16 +292,19 @@ def main() -> None:
         (cases, {"cause": "retrieval_miss"}),
         (cases, {"cause": "wrong_tool_use", "tag": "critical"}),
         (cases, {"evaluator": "judge_groundedness", "result": "fail"}),
+        (cases, {"evaluator": "judge_correctness", "result": "fail", "tag": "critical"}),
         (cases, {"evaluator": "tool_arguments", "result": "not_applicable"}),
         (cases, {"evaluator": "tool_arguments", "result": "missing"}),
         (cases, {"evaluator": "judge_correctness", "result": "pass", "cause": "unsupported_claim"}),
         ("/runs", {"status": "completed"}),
         ("/runs", {"dataset_version_id": demo["agent"]["dataset_version_id"]}),
         ("/traces", {"status": "error"}),
+        ("/traces", {"status": "ok"}),
+        ("/traces", {"since": traces[len(traces) // 3]["started_at"]}),
         (version, {"tag": "critical"}),
         ("/configs", {"name": "support-assistant"}),
         ("/gate-policies", {"name": "nothing-like-this"}),
-    ])  # fmt: skip
+    ], kept, names)  # fmt: skip
     sizes = [f.stat().st_size for f in args.out.rglob("*.json")]
     print(f"Saved {len(sizes)} files, {sum(sizes) / 1e6:.1f} MB. Largest {max(sizes) / 1e6:.1f} MB.")
 

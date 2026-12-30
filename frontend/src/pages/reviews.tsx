@@ -25,7 +25,7 @@ export function ReviewsPage() {
       {reviews.isPending && <Loading what="reviews" />}
       {reviews.isError && <ErrorNotice error={reviews.error} onRetry={() => reviews.refetch()} />}
       {reviews.items?.length === 0 && (
-        <EmptyState title="No reviews yet">
+        <EmptyState title={import.meta.env.MODE === 'demo' ? 'Reviews are not in the saved demo' : 'No reviews yet'}>
           <p>In a review, people rate answers without knowing which version wrote them. Their ratings show how far the automated judges can be trusted.</p>
         </EmptyState>
       )}

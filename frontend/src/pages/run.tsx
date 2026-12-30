@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import meta from '../../demo-data/meta.json'
 import type { Schema } from '../api/client'
 import { useApi, useProject } from '../api/queries'
 import { CASE_FILTERS, finished, isActive, provenance, readFilters, useRun, useRunCases, type CaseFilters, type Run } from '../api/runs'
@@ -292,6 +293,7 @@ export function RunPage() {
   const ended = run !== undefined && !isActive(run)
   const decisions = useDecisions(run, ended)
   const decision = decisions.data?.items.find((d) => d.id === shownId) ?? decisions.data?.items[0]
+  const hasReports = import.meta.env.MODE !== 'demo' || project.id === meta.tour.project // the Gemini runs were saved without
   // For a link from another page to "#gate" or "#cases": when the browser looked, that part was not there yet.
   const { hash } = useLocation()
   const settled = !ended || !decisions.isPending
@@ -311,7 +313,7 @@ export function RunPage() {
         <div className="actions">
           {canWrite && isActive(run) && !run.cancel_requested && <button type="button" onClick={() => setCancelling(true)}>Cancel run</button>}
           {!isActive(run) && <Link className="button" to={`/p/${project.id}/compare?candidate=${run.id}`} aria-label="Compare with another run">Compare</Link>}
-          {ended && <ExportMenu runId={run.id} decisionId={decision?.id} />}
+          {ended && hasReports && <ExportMenu runId={run.id} decisionId={decision?.id} />}
         </div>
       </PageHeading>
       <p className="quiet">

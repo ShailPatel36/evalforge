@@ -10,7 +10,8 @@ resumable runs, metrics, paired comparison, release gate, reports, HTTP API, com
 ### Demo result
 
 `python demo/run_demo.py` on a new, empty Docker stack. **Simulated:** the answers and the judge come from the offline
-mock. The search misses and wrong tool calls are real behaviour of the demo code.
+mock. The weak version's three faults were built in on purpose: a search in titles only, invented promises and wrong
+order numbers. EvalForge is not told about them.
 
 | Measure | good | weak | fixed |
 |---|---|---|---|
@@ -125,13 +126,14 @@ rules, not by Gemini.
   judge's rubric allows extra correct detail; the rating page does not tell the reviewer so.
 - The whole round took 13 minutes. A second, slower round is needed before anyone relies on these judges.
 - The simulated judge was not compared with these ratings.
+- The ratings themselves are not in the repository, so these numbers cannot be recalculated from it.
 
 The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
 
 ### Demo results
 
-From a new, empty Docker stack. **Simulated:** the answers and the judges. The search misses and wrong tool calls are
-real behaviour of the demo code.
+From a new, empty Docker stack. **Simulated:** the answers and the judges. The weak
+version's faults were built in on purpose, and EvalForge is not told about them.
 
 | Why cases failed | good | weak | fixed |
 |---|---|---|---|
@@ -218,16 +220,33 @@ Done: a view-only demo made of plain files, its first page, pictures, the [archi
 [API step by step](API.md), a [five-minute demo script](DEMO.md) and a licence.
 
 - **Where its data comes from:** `demo/record_demo.py` saved the replies of a new stack after both demo scripts, and of
-  the small Gemini sample. The recording stops if it meets a key, an email address or a user's folder.
-- **It stays true:** tests compare every saved reply with the API's current format, 16 filter combinations with the real
+  the small Gemini sample. The recording stops if it finds the pattern of a key, email address, phone or
+  card number, a user's folder, or the name of a person who rated. Patterns are a safety net, not a guarantee.
+- **It stays true:** tests compare every saved reply with the API's current format, 19 filtered lists with the real
   API's replies, and the numbers in the README and the demo script with the saved data.
 - **Left out on purpose:** the ratings of the first calibration, and the reports of the Gemini runs, which quote it
   without its explanation.
-- **Tests:** 680 backend, 220 dashboard, 79 browser and 32 demo tests passed on a development laptop. The demo tests also
+- **Tests:** 692 backend, 227 dashboard, 79 browser and 32 demo tests passed on a development laptop. The demo tests also
   check that it asks no other host for anything, offers nothing to change, and has no axe violations.
 - **Not tested:** a published copy, a phone in the hand, and browsers other than Chromium.
 
+### Independent review of the demo and the documents
+
+One review by a separate Claude agent that had not built them: nothing critical, five important findings and 13 minor
+ones. The important ones are fixed, those in the code each with a test that failed first:
+
+- The demo script said that the bad search causes the invented promises. They are two separate faults.
+- The documents called the weak version's faults real behaviour. They now say that the faults were built in on purpose.
+- Two notes on the Gemini sample were wrong, and one was missing: the judge treated the same omission in two ways.
+- Recording the demo again would have dropped the Gemini sample. It is now kept.
+- The recording did not stop for the author of an override, a field named like a secret, or a phone or card number, and
+  its message could repeat a private field name.
+
+Two minor ones are open: a link to the code on the first page has to wait until the repository is public, and no test
+notices when the API changes inside free-form parts, such as a configuration's settings or a report's text.
+
 ## Next
 
-- Phase 4: an independent review, then publishing, each only after a separate yes
+- Phase 4: push, make the repository public and publish the demo, each only after a separate yes. The demo's first page
+  then gets a link to the code
 - Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): a second calibration round

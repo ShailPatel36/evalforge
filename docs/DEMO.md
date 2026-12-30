@@ -9,16 +9,16 @@ For a screen share or a recording. All numbers come from the saved demo, and a t
 
 **Before you start**
 
-- Open the saved demo. On your own computer: `cd frontend && npm ci && npm run build:demo && npm run demo`, then
+- Open the saved demo. On your own computer, with Node 22: `cd frontend && npm ci && npm run build:demo && npm run demo`, then
   http://127.0.0.1:8023/evalforge/.
 - Make the window about 1280 pixels wide and close other tabs.
 - Say early that the answers and the judge are simulated. It is on the first page; do not let anyone find out later.
 
 | Time | Open | Do | Say |
 |---|---|---|---|
-| 0:00 | First page | Stay here | "A shop's support assistant got a new version. Its answers read well, and nobody has time to read a hundred of them. EvalForge asks both versions the same 100 questions. The answers and the judge here are simulated, so it runs without a key. The search, the scoring, the statistics and the gate are real." |
+| 0:00 | First page | Stay here | "A shop's support assistant got a new version. Nobody has time to read a hundred answers before each release. EvalForge asks both versions the same 100 questions. The answers and the judge here are simulated, so it runs without a key. The search, the scoring, the statistics and the gate are real." |
 | 0:40 | **See what got worse** | Point at the row *Correctness* | "Correct answers fell from 99 of 100 to 48 of 100. That is -51 points, and the 95% interval goes from -60 to -41, so it is not chance. The same questions are compared one by one. If the interval included zero, it would say inconclusive." |
-| 1:40 | **Start of the demo**, then **See the failed cases** | Open case **S007** | "The right article was not found in 46 of 73 questions that need one. Here somebody asks what express delivery costs. The app found the wrong article, and then promised free express delivery for life. So the cause is the search, and the invented promise follows from it." |
+| 1:40 | **Start of the demo**, then **See the failed cases** | Open case **S007** | "The right article was not found in 46 of 73 questions that need one. Here somebody asks what express delivery costs. The app found the wrong article, and then promised free express delivery for life. These are two separate faults: the search missed the article, and this version also invents promises. EvalForge names both." |
 | 2:30 | Same page | Open the trace | "Every step the app took, with what it searched for and what it found." |
 | 2:50 | **Start of the demo**, then **See it blocked** | Point at the failed checks | "The release policy sets the limits. 5 of 14 checks fail, and 9 critical cases did not pass. In CI this is exit code 1, and the release stops." |
 | 3:30 | **Start of the demo**, then **See the repaired version pass** | Point at the result | "The repaired version passes the same policy: 99 of 100 correct." |
@@ -29,9 +29,10 @@ For a screen share or a recording. All numbers come from the saved demo, and a t
 
 **Is it used in production?** No. It is a portfolio project, tested on one computer and in GitHub Actions.
 
-**If the judge is simulated, what does the demo prove?** That the tool finds a real fault, names the cause and stops the
-release. The faults are real: the weak version really searches titles only and really looks up wrong orders. It proves
-nothing about how good a model is.
+**If the judge is simulated, what does the demo prove?** That the tool finds faults in what an app does, names the
+cause and stops the release. I built three faults into the weak version on purpose: it searches titles only, adds an
+invented promise to about one answer in five, and sometimes looks up the wrong order. EvalForge is not told about them.
+It proves nothing about how good a model is.
 
 **Why did the ratings and the judge disagree?** Mostly the judge said yes and the person said no. On "is every claim
 supported?" they agreed on 8 of 27, but in 35 of the 47 answers every sentence stands word for word in the sources. The

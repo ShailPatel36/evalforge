@@ -13,7 +13,8 @@ This is a portfolio project. It is tested, but it is not claimed to be ready for
 ## What it found
 
 A made-up shop has a support assistant. The *weak* version searches only the titles of the help articles, invents
-promises and looks up wrong orders. The *fixed* version has those faults repaired. All three got the same 100 questions:
+promises and looks up wrong orders. These three faults were built in on purpose, and
+EvalForge is not told about them. The *fixed* version has them repaired. All three got the same 100 questions:
 
 | Version | Correct | Every claim supported | Right article found | Release gate |
 |---|---|---|---|---|
@@ -24,7 +25,7 @@ promises and looks up wrong orders. The *fixed* version has those faults repaire
 **The answers and the judge behind these numbers are simulated**, so that anyone can run this without a key. The
 assistant copies sentences instead of writing them, its timings and token counts are made up, and the judge is a
 word-overlap rule. The search, the tools, the scoring, the statistics and the gate are real code. So the numbers show that
-the tool finds real faults, not how good any model is.
+the tool finds faults in an app's behaviour, not how good any model is.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/failed-case-dark.png">
@@ -65,7 +66,8 @@ To see it in a browser, open http://127.0.0.1:8020/app/ and sign in with `local-
    own computer, and `MY_APP_TOKEN` if your app needs a bearer token. Then run `docker compose up -d` again.
 4. Write a config like [demo/configs/good.json](demo/configs/good.json) with
    `"adapter": {"type": "rest", "url": "...", "auth_env": "MY_APP_TOKEN"}`.
-5. Use the command line, in CI or by hand:
+5. Use the command line, in CI or by hand. `BASELINE` is the run ID of the version you use today: run it once in the
+   same way, and keep the ID that `evalforge run` prints.
 
 ```bash
 export EVALFORGE_API_KEY=ef_...
@@ -180,7 +182,7 @@ python demo/run_agent_demo.py --ids reports/demo-ids.json
 docker compose down -v
 ```
 
-**The public demo** is the same dashboard on saved replies, as plain files without a server:
+**The public demo** is the same dashboard on saved replies, as plain files without a server. It needs Node 22:
 
 ```bash
 cd frontend && npm ci
@@ -190,7 +192,9 @@ npm run screenshots                                 # the pictures above
 ```
 
 After a change of the API, record it again: load both demos into a new stack as above, then run
-`python demo/record_demo.py --api http://127.0.0.1:8021`. It reads only, and stops if anything looks private.
+`python demo/record_demo.py --api http://127.0.0.1:8021`. It only reads, with a key that it makes and revokes, and stops
+if something looks private. The Gemini sample stays as it was saved. To record that again too, start the stack described
+in `demo/real_sample.py` and add `--real-ids reports/real-ids.json`.
 
 Design and plans: [docs/superpowers](docs/superpowers).
 

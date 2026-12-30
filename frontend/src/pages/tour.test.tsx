@@ -52,3 +52,18 @@ it('every page says that it is a saved copy, and offers no way to sign out or ch
   await router.navigate('/p/none/runs')
   expect(await screen.findByText(/may not be in the saved demo/)).toBeVisible()
 })
+
+it('offers no download where no report was saved', async () => {
+  const { router } = open(`/p/${tour.project}/runs/${tour.weak}`)
+  expect(await screen.findByText('Export')).toBeVisible()
+  await router.navigate(`/p/${tour.real.project}/runs/${tour.real.good}`)
+  expect(await screen.findByRole('heading', { name: /support-assistant-gemini/ })).toBeVisible()
+  expect(screen.queryByText('Export')).toBeNull()
+})
+
+it('typed addresses of forms and reviews say what the demo leaves out', async () => {
+  const { router } = open(`/p/${tour.project}/runs/new`)
+  expect(await screen.findByText('Nothing can be changed here, because this is a saved demo.')).toBeVisible()
+  await router.navigate(`/p/${tour.project}/reviews`)
+  expect(await screen.findByRole('heading', { name: 'Reviews are not in the saved demo' })).toBeVisible()
+})

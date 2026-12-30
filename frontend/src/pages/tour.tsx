@@ -49,7 +49,7 @@ export function TourPage() {
     <div className="tour">
       <title>EvalForge demo</title>
       <h1>EvalForge tests AI apps before release and blocks the bad ones.</h1>
-      <p className="lead">A shop's support assistant got a new version. Its answers read well. Is it safe to release?</p>
+      <p className="lead">A shop's support assistant got a new version. Nobody has checked its answers yet. Is it safe to release?</p>
       <div className="notice">
         <SimulatedLabel />
         <p>The answers and the judge in this story are simulated, so anyone can run it without a key. The search, the scoring, the statistics and the release gate are real code.</p>
@@ -58,7 +58,7 @@ export function TourPage() {
         <Step title="The answers got worse" links={[[`${project}/compare?baseline=${good.id}&candidate=${weak.id}`, 'See what got worse']]}>
           {`On the same questions, correct answers fell from ${result(good, 'judge_correctness')} to ${result(weak, 'judge_correctness')}.`}
         </Step>
-        <Step title="The cause is in the search" links={[[`${page(weak)}?cause=retrieval_miss#cases`, 'See the failed cases']]}>
+        <Step title="The main cause is the search" links={[[`${page(weak)}?cause=retrieval_miss#cases`, 'See the failed cases']]}>
           {`The new version did not find the right help article in ${result(weak, 'retrieval_recall', 'failed')} questions that need one. Open a case to see the wrong article and what the app then claimed.`}
         </Step>
         <Step title="The release is blocked" links={[[`${page(weak)}#gate`, 'See it blocked'], [`${page(fixed)}#gate`, 'See the repaired version pass']]}>

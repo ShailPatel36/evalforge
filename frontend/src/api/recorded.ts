@@ -3,6 +3,7 @@
  * work done here is filtering lists, and the tests hold that against replies of the real API to the same filters.
  */
 import meta from '../../demo-data/meta.json'
+import { CAUSES } from '../lib/names'
 
 type Row = Record<string, unknown>
 type Replies = Record<string, unknown>
@@ -12,7 +13,15 @@ interface Export { type: string; disposition: string; text: string }
 const replies = import.meta.glob('../../demo-data/replies.json') as Record<string, Load<Record<string, Replies>>>
 const details = import.meta.glob('../../demo-data/{cases,traces}/*.json') as Record<string, Load<Replies>>
 const exports = import.meta.glob('../../demo-data/exports/*.json') as Record<string, Load<Record<string, Export>>>
+const ID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi
 const DATA = '../../demo-data'
+
+const STATUSES: Record<string, RegExp> = {
+  runs: /^(queued|running|completed|failed|cancelled)$/,
+  traces: /^(ok|error)$/,
+  cases: /^(pending|running|succeeded|app_failed|skipped)$/,
+}
+const RESULTS = /^(pass|fail|error|not_applicable|missing)$/
 
 const problem = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message, details: [], request_id: null } }, { status })
@@ -35,6 +44,17 @@ function filtered(page: { items: Row[]; matched?: number }, query: URLSearchPara
   return { ...page, items, ...(page.matched === undefined ? {} : { matched: items.length }) }
 }
 
+/** A filter that the API would refuse. Only an address somebody typed can hold one. */
+function badFilter(path: string, query: URLSearchParams, items: Row[]) {
+  const [status, cause, evaluator, result] = ['status', 'cause', 'evaluator', 'result'].map((name) => query.get(name))
+  const allowed = STATUSES[path.slice(path.lastIndexOf('/') + 1)]
+  if (status && allowed && !allowed.test(status)) return `Unknown status '${status}'`
+  if (cause && !(cause in CAUSES)) return `Unknown cause '${cause}'`
+  if (!evaluator !== !result) return "Send 'evaluator' and 'result' together"
+  if (result && !RESULTS.test(result)) return `Unknown result '${result}'`
+  if (evaluator && !items.some((row) => evaluator in (row.results as object))) return `This run has no evaluator '${evaluator}'`
+}
+
 /** The run whose file holds this case or trace. */
 function runWith(saved: Replies, field: 'run_case_id' | 'trace_id', id: string) {
   for (const [path, page] of Object.entries(saved)) {
@@ -45,7 +65,7 @@ function runWith(saved: Replies, field: 'run_case_id' | 'trace_id', id: string) 
 
 export async function recordedFetch(input: string, init: RequestInit = {}): Promise<Response> {
   if ((init.method ?? 'GET') !== 'GET') return problem(403, 'forbidden', 'This is a saved demo. Nothing can be changed.')
-  const { pathname: path, searchParams: query, search } = new URL(input, 'http://saved.demo')
+  const { pathname: path, searchParams: query, search } = new URL(input.replace(ID, (id) => id.toLowerCase()), 'http://saved.demo')
   const all = (await replies[`${DATA}/replies.json`]!()).default
   const main = meta.tour.project
   if (path === '/session') return Response.json({ admin: false, scopes: ['read'], project: all[main]![`/projects/${main}`] })
@@ -75,5 +95,8 @@ export async function recordedFetch(input: string, init: RequestInit = {}): Prom
   if (!(path in saved)) return missing()
   const reply = saved[path]
   const isPage = typeof reply === 'object' && reply !== null && 'items' in reply && 'next_cursor' in reply
-  return Response.json(isPage ? filtered(reply as { items: Row[] }, query) : reply)
+  if (!isPage) return Response.json(reply)
+  const page = reply as { items: Row[] }
+  const refused = badFilter(path, query, page.items)
+  return refused ? problem(422, 'invalid_input', refused) : Response.json(filtered(page, query))
 }
