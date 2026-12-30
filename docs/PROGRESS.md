@@ -108,10 +108,25 @@ Done: causes of failures, search and citation checks, agent checks, your own eva
 agreement between judges and reviewers, and turning a failure into a test case.
 
 **Real Gemini sample:** run on 2026-12-29 with 10 questions and two versions. See [the results](results/README.md).
-Gemini has also judged the calibration answers; its verdicts stay unpublished until a person has rated them.
 
-**Not done:** the calibration by a person. No judge here has been checked against human
-ratings yet. The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
+**Calibration, first round (2026-12-29): not usable as proof for or against the judge.** One person rated 47 answers of
+the demo app without seeing the verdicts of `gemini-3.5-flash-lite`. The answers were written by the demo app's own
+rules, not by Gemini.
+
+| Question | Compared | Agreed (95% interval) | Cohen's kappa (95% interval) | Both yes | Both no | Only judge yes | Only person yes | Cannot tell |
+|---|---|---|---|---|---|---|---|---|
+| Is it correct? | 41 of 47 | 29, 70.7% (56.1% to 85.4%) | 0.42 (0.18 to 0.67) | 10 | 19 | 11 | 1 | 6 |
+| Is every claim supported? | 27 of 47 | 8, 29.6% (14.8% to 48.1%) | not available: every rating was "no" | 0 | 8 | 19 | 0 | 20 |
+
+- Where they differ, it is nearly always the judge that says yes and the person who says no.
+- No answer was rated as supported. Yet in 35 of the 47 answers every sentence stands word for word in the documents or
+  tool results shown beside it. So the low agreement on this question cannot be blamed on the judge.
+- In 11 answers rated as not correct, the expected answer is there word for word, mostly with an extra sentence. The
+  judge's rubric allows extra correct detail; the rating page does not tell the reviewer so.
+- The whole round took 13 minutes. A second, slower round is needed before anyone relies on these judges.
+- The simulated judge was not compared with these ratings.
+
+The browser tests use made-up ratings in a throwaway database, and they say nothing about any judge.
 
 ### Demo results
 
@@ -199,6 +214,6 @@ ones. All are fixed. The faults in the code each got a test that failed first:
 
 ## Next
 
-- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): the calibration by a person
+- Rest of [Phase 3](superpowers/plans/2026-12-28-phase-3-deeper-checks.md): a second calibration round
 - [Phase 4](superpowers/plans/2026-12-28-phase-4-showcase.md), not started: public view-only demo, pictures, diagram,
   demo script
